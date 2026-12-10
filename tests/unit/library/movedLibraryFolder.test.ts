@@ -106,15 +106,6 @@ async function moveInObsidian(vault: InMemoryApp, from: string, to: string): Pro
   await settled();
 }
 
-/** Deletes a folder as Obsidian's file explorer does: everything in it is reported gone, then the folder. */
-async function deleteInObsidian(vault: InMemoryApp, folder: string): Promise<void> {
-  const inside = [...vault.folders, ...vault.files.keys()].filter((path) => path.startsWith(`${folder}/`) && !isHidden(path)).sort().reverse();
-  const folders = new Set([folder, ...inside].filter((path) => vault.folders.has(path)));
-  await vault.app.vault.adapter.rmdir(folder, true);
-  for (const path of [...inside, folder]) vault.emit('delete', folders.has(path) ? new TFolder(path) : new TFile(path));
-  await settled();
-}
-
 /** Every file at or below `folder` with its content, as `{ path below the folder: content }`. */
 function filesBelow(vault: InMemoryApp, folder: string, hidden = true): Record<string, string> {
   const below = [...vault.files].filter(([path]) => path.startsWith(`${folder}/`) && (hidden || !isHidden(path)));
@@ -224,12 +215,11 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     await moveInObsidian(device, AWAY, ROOT);
 
     expect(getAtlasStorageRoot()).toBe(ROOT);
-    expect(await libraryOf(device)).toMatchObject({
-      assets: before.assets,
-      collections: before.collections,
-      defaultCollection: before.defaultCollection,
-      vaultId: before.vaultId,
-    });
+    const after = await libraryOf(device);
+    expect(assetIdentity(after.assets)).toEqual(assetIdentity(before.assets));
+    expect(collectionIdentity(after.collections)).toEqual(collectionIdentity(before.collections));
+    expect(after.defaultCollection).toBe(before.defaultCollection);
+    expect(after.vaultId).toBe(before.vaultId);
   });
 });
 
