@@ -12,5 +12,6 @@ export const storage = {
   'storage.newPrompt': 'Atlas has not found a visible storage folder. Wait for vault sync to finish; Atlas storage must not be inside a hidden folder. Otherwise, create a new library in the default folder.',
   'storage.createNew': 'Create new Atlas library',
   'storage.selectionFailed': 'Atlas could not use that storage folder. Its files have been left untouched; check the console for details.',
+  'storage.setupChanged': 'Another Atlas storage folder appeared while Atlas was setting up this one. Restart Atlas after vault sync finishes so it can safely use the existing library.',
   'storage.missing': 'Atlas cannot currently find its visible storage folder. Wait for vault sync to finish and make sure the folder is not hidden. Its library has not been reset or recreated.',
 } as const satisfies Record<string, Message>;

@@ -107,6 +107,25 @@ describe('Atlas storage location recovery', () => {
     expect(storage.getAtlasStorageRoot()).toBe(syncedRoot);
   });
 
+  it('does not switch to another synced library after a new-folder choice has begun', async () => {
+    const vault = createInMemoryApp();
+    vault.folders.delete(DEFAULT_ROOT);
+    const storage = await loadStorage();
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve();
+    await Promise.resolve();
+    await storage.createDefaultAtlasStorage();
+    await initialization;
+
+    const movedRoot = 'Worlds/Existing Campaign/Atlas Data';
+    await vault.app.vault.adapter.write(`${movedRoot}/atlas-vtt-storage.json`, MARKER);
+    await vault.app.vault.adapter.write(`${movedRoot}/library.json`, '{}');
+
+    expect(await storage.refreshAtlasStorageLocation(true)).toBe(false);
+    expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
+    await expect(storage.ensureAtlasStorageMarker()).rejects.toThrow('restart Atlas to use it');
+  });
+
   it('stops accepting marker-only storage after its data arrives and later disappears', async () => {
     const vault = createInMemoryApp({
       files: { [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER },
