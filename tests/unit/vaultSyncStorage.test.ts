@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TFolder } from 'obsidian';
+import { AssetService } from '../../src/app/services/AssetService';
+import { registerVaultSync } from '../../src/app/plugin/vaultSync';
+import { getAtlasStorageRoot, initializeAtlasStorage } from '../../src/app/atlasStorageInit';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/plugin/atlasLeaves', () => ({
@@ -10,22 +14,13 @@ vi.mock('../../src/app/plugin/atlasLeaves', () => ({
 const ROOT = 'atlas-vtt';
 const MARKER = JSON.stringify({ format: 'atlas-vtt-storage', version: 1 });
 
-async function loadModules() {
-  vi.resetModules();
-  const obsidian = await import('obsidian');
-  const storage = await import('../../src/app/atlasStorageInit');
-  const { AssetService } = await import('../../src/app/services/AssetService');
-  const { registerVaultSync } = await import('../../src/app/plugin/vaultSync');
-  return { obsidian, storage, AssetService, registerVaultSync };
-}
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  vi.resetModules();
+  AssetService.resetInstance();
 });
 
 describe('Atlas storage folder move events', () => {
@@ -36,8 +31,7 @@ describe('Atlas storage folder move events', () => {
         [`${ROOT}/library.json`]: '{}',
       },
     });
-    const { obsidian, storage, AssetService, registerVaultSync } = await loadModules();
-    expect(await storage.initializeAtlasStorage(vault.app)).toBe(true);
+    expect(await initializeAtlasStorage(vault.app)).toBe(true);
 
     const assets = AssetService.getInstance(vault.app);
     await assets.initialize();
@@ -50,8 +44,8 @@ describe('Atlas storage folder move events', () => {
 
     const movedRoot = 'Worlds/Current Campaign/Atlas Data';
     await vault.app.vault.adapter.rename(ROOT, movedRoot);
-    vault.emit('rename', new obsidian.TFolder(movedRoot), ROOT);
-    expect(storage.getAtlasStorageRoot()).toBe(movedRoot);
+    vault.emit('rename', new TFolder(movedRoot), ROOT);
+    expect(getAtlasStorageRoot()).toBe(movedRoot);
 
     await vi.advanceTimersByTimeAsync(1500);
     await Promise.resolve();
