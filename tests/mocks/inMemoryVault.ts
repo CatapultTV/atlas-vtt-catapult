@@ -303,3 +303,15 @@ export function interceptWrites(target: object, method: string, before: (path: s
   });
   return () => { mock.mockImplementation(original); };
 }
+
+
+/**
+ * Starts Atlas storage in a test vault and confirms adoption/creation when no
+ * marker is present. A synced marker with its library data is accepted as-is.
+ */
+export async function initializeInMemoryAtlasStorage(vault: InMemoryApp): Promise<boolean> {
+  const { initializeAtlasStorage, createDefaultAtlasStorage } = await import('../../src/app/atlasStorageInit');
+  const initialization = initializeAtlasStorage(vault.app);
+  await createDefaultAtlasStorage();
+  return initialization;
+}

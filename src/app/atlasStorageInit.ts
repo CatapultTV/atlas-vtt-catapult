@@ -397,7 +397,10 @@ export function isAtlasStorageMarkerPath(path: string): boolean {
 export async function createDefaultAtlasStorage(): Promise<void> {
   if (!pendingStorageChoice) {
     if (pendingChoiceReady) await pendingChoiceReady;
+    else if (initialization) await initialization;
   }
+  // Already resolved automatically from a synced marker: nothing to choose.
+  if (!pendingStorageChoice && initialized) return;
   if (!pendingStorageChoice) throw new Error('Atlas is not waiting for a default storage choice');
   await pendingStorageChoice();
 }
