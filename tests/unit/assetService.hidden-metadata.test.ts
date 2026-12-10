@@ -52,6 +52,8 @@ describe('AssetService hidden metadata saves', () => {
         }),
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
