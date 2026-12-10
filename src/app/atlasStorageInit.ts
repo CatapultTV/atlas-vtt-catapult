@@ -458,8 +458,9 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
     if (!(await hasStorageData(rootPath)) && !allowIncompleteMarkedStorage) {
       throw new Error('Atlas storage marker arrived before its library data');
     }
+    const hasData = await hasStorageData(rootPath);
     markerPending = false;
-    allowIncompleteMarkedStorage = false;
+    if (hasData) allowIncompleteMarkedStorage = false;
     return;
   }
 
@@ -511,7 +512,9 @@ export async function refreshAtlasStorageLocation(forceScan = false): Promise<bo
       showStorageWarning(t('storage.invalidMarker', { path: currentMarkerPath }));
       return false;
     }
-    if (markerPending || allowIncompleteMarkedStorage || await hasStorageData(rootPath)) {
+    const hasData = await hasStorageData(rootPath);
+    if (markerPending || allowIncompleteMarkedStorage || hasData) {
+      if (hasData) allowIncompleteMarkedStorage = false;
       clearStorageWarning();
       return true;
     }
