@@ -325,34 +325,15 @@ export async function initializeInMemoryAtlasStorage(vault: InMemoryApp): Promis
         : dataPath.slice(0, dataPath.lastIndexOf('/'))
       : 'atlas-vtt';
 
-  // Test fixtures stand for a vault whose storage has already been accepted.
-  // Seeding the marker avoids invoking UI notices in tests without a DOM.
+  // Test fixtures stand for a folder whose location was already explicitly
+  // chosen. Keep the marker, but do not invent library data for an empty vault.
   if (!existingMarkerPath) {
     await vault.app.vault.adapter.write(
       `${root}/${markerName}`,
       JSON.stringify({ format: 'atlas-vtt-storage', version: 1 }),
     );
   }
-  if (!dataPath) {
-    const emptyMetadata = {
-      collections: {
-        default: {
-          id: 'default',
-          uid: 'test-default',
-          version: 1,
-          name: 'Default',
-          tags: {},
-          settings: { conditions: [] },
-          createdAt: 0,
-          modifiedAt: 0,
-        },
-      },
-      assets: {},
-      version: 2,
-    };
-    await vault.app.vault.adapter.write(`${root}/.atlas-data/assets-metadata.json`, JSON.stringify(emptyMetadata));
-  }
 
   const { initializeAtlasStorage } = await import('../../src/app/atlasStorageInit');
-  return initializeAtlasStorage(vault.app);
+  return initializeAtlasStorage(vault.app, { root, allowIncompleteMarker: true });
 }

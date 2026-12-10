@@ -357,7 +357,13 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
  * this is a fresh vault or an old unmarked installation, the user chooses
  * whether to create or adopt the default folder.
  */
-export function initializeAtlasStorage(appInstance: App): Promise<boolean> {
+export interface ExplicitAtlasStorageChoice {
+  root: string;
+  /** The caller has deliberately chosen a marker-only folder while its data is pending. */
+  allowIncompleteMarker?: boolean;
+}
+
+export function initializeAtlasStorage(appInstance: App, choice?: ExplicitAtlasStorageChoice): Promise<boolean> {
   if (initialized && app === appInstance) {
     return refreshAtlasStorageLocation().then((found) => {
       if (!found) throw new Error('Atlas storage folder is missing');
@@ -379,7 +385,24 @@ export function initializeAtlasStorage(appInstance: App): Promise<boolean> {
     if (!appInstance.workspace.layoutReady) {
       await new Promise<void>((ready) => appInstance.workspace.onLayoutReady(ready));
     }
-    return waitForStorageSelection(appInstance);
+    if (!choice) return waitForStorageSelection(appInstance);
+
+    const candidates = await findStorageCandidates();
+    if (candidates.length !== 1 || candidates[0]?.root !== choice.root) {
+      if (candidates.length > 1) showStorageWarning(t('storage.multipleMarkers'));
+      throw new Error('The explicitly selected Atlas storage folder could not be verified');
+    }
+    const hasData = await hasStorageData(choice.root);
+    if (!hasData && !choice.allowIncompleteMarker) {
+      throw new Error('The selected Atlas storage folder has no library data yet');
+    }
+
+    setRootPath(choice.root);
+    existingInstallation = hasData;
+    markerPending = false;
+    allowIncompleteMarkedStorage = !hasData;
+    initialized = true;
+    return hasData;
   })().catch((error: unknown) => {
     initialization = null;
     throw error;
