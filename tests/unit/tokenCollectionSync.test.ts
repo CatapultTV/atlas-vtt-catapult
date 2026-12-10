@@ -11,8 +11,8 @@ import { memoryCampaigns } from '../mocks/memoryCampaigns';
 import { HP, STRESS } from '../mocks/resourceFixtures';
 
 function setup() {
-  const vault = createInMemoryApp({ files: { 'goblin.png': 'image' } });
   AssetService.resetInstance();
+  const vault = createInMemoryApp({ files: { 'goblin.png': 'image' } });
   const { app } = vault;
   const assets = AssetService.getInstance(app);
   let resolveReady: () => void = () => {};
