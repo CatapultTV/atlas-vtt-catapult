@@ -85,7 +85,13 @@ async function hasStorageData(root: string): Promise<boolean> {
     `${root}/.atlas-data/assets-metadata.json`,
   ];
   for (const path of paths) {
-    if (await app.vault.adapter.exists(path)) return true;
+    if (!(await app.vault.adapter.exists(path))) continue;
+    try {
+      const parsed: unknown = JSON.parse(await app.vault.adapter.read(path));
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) return true;
+    } catch {
+      // A sync may have created the file before its contents have arrived.
+    }
   }
   return false;
 }
@@ -183,6 +189,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       signalChoiceReady = null;
       pendingChoiceReady = null;
       hideStorageChoice();
+      clearStorageWarning();
     };
 
     const finish = (
@@ -408,6 +415,9 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
   if (await app.vault.adapter.exists(markerPath)) {
     const marker = await readMarker(markerPath);
     if (!marker) throw new Error('Atlas storage marker is unreadable');
+    if (!(await hasStorageData(rootPath)) && !allowIncompleteMarkedStorage) {
+      throw new Error('Atlas storage marker arrived before its library data');
+    }
     markerPending = false;
     allowIncompleteMarkedStorage = false;
     return;
@@ -415,6 +425,25 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
 
   if (!markerPending || !(await app.vault.adapter.exists(rootPath))) {
     throw new Error('Atlas storage marker is missing; refusing to create a replacement library');
+  }
+
+  // A synced marker may have arrived elsewhere while the initial library was
+  // being loaded. Adopt it instead of creating a second marker for this vault.
+  const candidates = await findStorageCandidates();
+  if (candidates.length > 1) {
+    ambiguousStorage = true;
+    showStorageWarning(t('storage.multipleMarkers'));
+    throw new Error('Multiple Atlas storage folders were found');
+  }
+  if (candidates.length === 1) {
+    const candidate = candidates[0]!;
+    if (!(await hasStorageData(candidate.root))) {
+      throw new Error('Another Atlas storage marker has arrived; waiting for its library data');
+    }
+    setRootPath(candidate.root);
+    markerPending = false;
+    allowIncompleteMarkedStorage = false;
+    return;
   }
 
   await app.vault.create(markerPath, JSON.stringify({ format: 'atlas-vtt-storage', version: 1 } satisfies StorageMarker, null, 2));

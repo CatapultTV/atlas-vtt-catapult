@@ -169,6 +169,8 @@ export function registerVaultSync(plugin: Plugin): void {
         if (
           file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
           isAtlasStorageMarkerPath(file.path) ||
+          file.name === 'library.json' ||
+          file.name === 'assets-metadata.json' ||
           isScenePath(file.path)
         ) scheduleCheck();
       })

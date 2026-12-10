@@ -102,6 +102,28 @@ describe('Atlas storage location recovery', () => {
     expect(vault.app.vault.getFiles).not.toHaveBeenCalled();
   });
 
+  it('blocks writes while duplicate markers coexist, then follows the remaining marker', async () => {
+    const vault = createInMemoryApp({
+      files: {
+        [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER,
+        [`${DEFAULT_ROOT}/library.json`]: '{}',
+      },
+    });
+    const storage = await loadStorage();
+    await storage.initializeAtlasStorage(vault.app);
+
+    const movedRoot = 'Campaigns/Dragon Coast/Atlas Data';
+    await vault.app.vault.adapter.write(`${movedRoot}/atlas-vtt-storage.json`, MARKER);
+    await vault.app.vault.adapter.write(`${movedRoot}/library.json`, '{}');
+
+    expect(await storage.refreshAtlasStorageLocation(true)).toBe(false);
+    await vault.app.vault.adapter.remove(`${DEFAULT_ROOT}/atlas-vtt-storage.json`);
+    await vault.app.vault.adapter.remove(`${DEFAULT_ROOT}/library.json`);
+
+    expect(await storage.refreshAtlasStorageLocation(true)).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe(movedRoot);
+  });
+
   it('finds the new marker even while the old folder still exists', async () => {
     const vault = createInMemoryApp({
       files: {
