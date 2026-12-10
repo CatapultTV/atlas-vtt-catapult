@@ -91,6 +91,16 @@ async function hasStorageData(root: string): Promise<boolean> {
   return false;
 }
 
+/** Whether this folder has a non-empty file that a vault sync can carry. */
+async function hasSyncableStorageData(root: string): Promise<boolean> {
+  if (!app) return false;
+  for (const path of [`${root}/library.json`, `${root}/assets-metadata.json`]) {
+    const stat = await app.vault.adapter.stat(path);
+    if (stat?.type === 'file' && stat.size > 0) return true;
+  }
+  return false;
+}
+
 /**
  * Obsidian's Vault API omits dot folders. That is intentional here: Atlas
  * storage must be in a visible folder, so walking every adapter directory to
@@ -228,8 +238,17 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       if (settled) return;
       if (candidates.length === 1) {
         const candidate = candidates[0]!;
-        const hasData = await hasStorageData(candidate.root);
-        finish(candidate.root, true, false, !hasData);
+        if (await hasStorageData(candidate.root)) {
+          finish(candidate.root, true, false, false);
+        } else {
+          // A marker may sync in while the user is choosing to create/adopt a
+          // folder. Do not let that earlier choice bypass the sync-data check.
+          showStorageChoice(
+            t('storage.markerWaiting'),
+            t('storage.useMarker'),
+            () => chooseMarker(candidate.root),
+          );
+        }
         return;
       }
       if (candidates.length > 1) {
@@ -442,6 +461,10 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
     markerPending = false;
     allowIncompleteMarkedStorage = false;
     return;
+  }
+
+  if (!(await hasSyncableStorageData(rootPath))) {
+    throw new Error('Atlas library files have not been saved yet; refusing to publish its storage marker');
   }
 
   await app.vault.create(markerPath, JSON.stringify({ format: 'atlas-vtt-storage', version: 1 } satisfies StorageMarker, null, 2));
