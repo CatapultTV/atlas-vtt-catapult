@@ -27,6 +27,7 @@ let markerPending = false;
 let allowIncompleteMarkedStorage = false;
 let warningShown = false;
 let storageNotice: ReturnType<typeof showNoticeWithAction> | null = null;
+let storageChoiceKey: string | null = null;
 let pendingStorageChoice: (() => Promise<void>) | null = null;
 let pendingChoiceReady: Promise<void> | null = null;
 let signalChoiceReady: (() => void) | null = null;
@@ -118,6 +119,7 @@ async function findStorageCandidates(): Promise<StorageCandidate[]> {
 function hideStorageChoice(): void {
   storageNotice?.hide();
   storageNotice = null;
+  storageChoiceKey = null;
   pendingStorageChoice = null;
 }
 
@@ -130,9 +132,10 @@ function showStorageWarning(message: string): void {
 
 function showStorageChoice(message: string, actionLabel: string, action: () => Promise<void>): void {
   const key = `${message}\n${actionLabel}`;
-  if (storageNotice && storageNotice.containerEl?.dataset.atlasStorageChoice === key) return;
+  if (storageNotice && storageChoiceKey === key) return;
   hideStorageChoice();
   pendingStorageChoice = action;
+  storageChoiceKey = key;
   signalChoiceReady?.();
   storageNotice = showNoticeWithAction(message, actionLabel, () => {
     const selected = pendingStorageChoice;
@@ -144,8 +147,6 @@ function showStorageChoice(message: string, actionLabel: string, action: () => P
       });
     }
   }, 0);
-  const container = storageNotice.containerEl as HTMLElement | undefined;
-  if (container) container.dataset.atlasStorageChoice = key;
 }
 
 function waitForStorageSelection(appInstance: App): Promise<boolean> {
@@ -443,4 +444,5 @@ export function followAtlasStorageRename(oldPath: string, newPath: string): bool
 /** Cancels a startup prompt and its vault listeners when Atlas unloads. */
 export function cancelAtlasStorageInitialization(): void {
   cancelPendingInitialization?.();
+  initialization = null;
 }

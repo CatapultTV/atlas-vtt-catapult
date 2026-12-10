@@ -2,6 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
+vi.mock('../../src/app/plugin/atlasLeaves', () => ({
+  closeMapTab: vi.fn(),
+  getLoadedAtlasView: vi.fn(() => null),
+}));
+
 const ROOT = 'atlas-vtt';
 const MARKER = JSON.stringify({ format: 'atlas-vtt-storage', version: 1 });
 
