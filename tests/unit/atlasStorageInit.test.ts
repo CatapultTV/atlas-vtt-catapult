@@ -12,6 +12,7 @@ async function loadStorage() {
 }
 
 afterEach(() => {
+  vi.doUnmock('../../src/app/ui/notice');
   vi.resetModules();
 });
 
@@ -51,6 +52,83 @@ describe('Atlas storage location recovery', () => {
     await expect(oldValidation).resolves.toBe(false);
     expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
     read.mockRestore();
+  });
+
+  it('cancels startup while waiting for Obsidian layout readiness', async () => {
+    const vault = createInMemoryApp();
+    const storage = await loadStorage();
+    let layoutReady!: () => void;
+    vault.app.workspace.layoutReady = false;
+    vault.app.workspace.onLayoutReady = vi.fn((callback: () => void) => { layoutReady = callback; });
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    storage.cancelAtlasStorageInitialization();
+    await expect(initialization).resolves.toBe(false);
+    layoutReady();
+    await Promise.resolve();
+    expect(vault.app.vault.on).not.toHaveBeenCalled();
+    expect(storage.isAtlasStorageInitialized()).toBe(false);
+  });
+
+  it('does not transfer an incomplete-marker approval to a different library', async () => {
+    const firstRoot = 'Campaigns/First/Atlas Data';
+    const secondRoot = 'Campaigns/Second/Atlas Data';
+    const vault = createInMemoryApp({ files: { [firstRoot + '/atlas-vtt-storage.json']: MARKER } });
+    const storage = await loadStorage();
+    await storage.initializeAtlasStorage(vault.app, { root: firstRoot, allowIncompleteMarker: true });
+    await vault.app.vault.adapter.remove(firstRoot + '/atlas-vtt-storage.json');
+    await vault.app.vault.adapter.write(secondRoot + '/atlas-vtt-storage.json', MARKER);
+    expect(await storage.refreshAtlasStorageLocation(true)).toBe(false);
+    expect(storage.getAtlasStorageRoot()).toBe(firstRoot);
+  });
+
+  it('refreshes the storage choice when an incomplete marker candidate changes', async () => {
+    const actions: Array<() => void> = [];
+    vi.doMock('../../src/app/ui/notice', () => ({
+      showNotice: vi.fn(() => ({ hide: vi.fn() })),
+      showNoticeWithAction: vi.fn((_message: string, _label: string, action: () => void) => { actions.push(action); return { hide: vi.fn() }; }),
+    }));
+    const firstRoot = 'Campaigns/First/Atlas Data';
+    const secondRoot = 'Campaigns/Second/Atlas Data';
+    const vault = createInMemoryApp({ files: { [firstRoot + '/atlas-vtt-storage.json']: MARKER } });
+    const storage = await loadStorage();
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await vi.waitFor(() => expect(actions).toHaveLength(1));
+    await vault.app.vault.adapter.remove(firstRoot + '/atlas-vtt-storage.json');
+    await vault.app.vault.adapter.write(secondRoot + '/atlas-vtt-storage.json', MARKER);
+    vault.emit('create', new TFile(secondRoot + '/atlas-vtt-storage.json'));
+    await vi.waitFor(() => expect(actions).toHaveLength(2));
+    actions[1]!();
+    await expect(initialization).resolves.toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe(secondRoot);
+  });
+
+  it('does not publish a marker at the old path if the folder moves during validation', async () => {
+    const vault = createInMemoryApp();
+    vault.folders.delete(DEFAULT_ROOT);
+    const storage = await loadStorage();
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve(); await Promise.resolve();
+    await storage.createDefaultAtlasStorage(); await initialization;
+    await vault.app.vault.adapter.write(DEFAULT_ROOT + '/library.json', '{}');
+    let statStarted!: () => void; let releaseStat!: () => void;
+    const started = new Promise<void>((resolve) => { statStarted = resolve; });
+    const gate = new Promise<void>((resolve) => { releaseStat = resolve; });
+    const stat = vi.spyOn(vault.app.vault.adapter, 'stat');
+    const originalStat = stat.getMockImplementation()!;
+    stat.mockImplementationOnce(async (path: string) => {
+      if (path === DEFAULT_ROOT + '/library.json') { statStarted(); await gate; }
+      return originalStat(path);
+    });
+    const markerCreation = storage.ensureAtlasStorageMarker();
+    await started;
+    const movedRoot = 'Campaigns/Moved/Atlas Data';
+    await vault.app.vault.adapter.rename(DEFAULT_ROOT, movedRoot);
+    storage.followAtlasStorageRename(DEFAULT_ROOT, movedRoot);
+    releaseStat();
+    await expect(markerCreation).rejects.toThrow('storage location changed during marker creation');
+    expect(vault.files.has(DEFAULT_ROOT + '/atlas-vtt-storage.json')).toBe(false);
+    expect(vault.files.has(movedRoot + '/atlas-vtt-storage.json')).toBe(false);
+    stat.mockRestore();
   });
 
   it('does not create a library automatically in a vault with no marker', async () => {
