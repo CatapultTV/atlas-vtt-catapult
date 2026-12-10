@@ -126,6 +126,23 @@ describe('Atlas storage location recovery', () => {
     await expect(storage.ensureAtlasStorageMarker()).rejects.toThrow('restart Atlas to use it');
   });
 
+  it('follows an explicitly accepted marker-only folder when it moves before its data arrives', async () => {
+    const vault = createInMemoryApp({
+      files: { [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER },
+    });
+    const storage = await loadStorage();
+
+    expect(await storage.initializeAtlasStorage(vault.app, {
+      root: DEFAULT_ROOT,
+      allowIncompleteMarker: true,
+    })).toBe(false);
+
+    const movedRoot = 'Worlds/Current Campaign/Atlas Data';
+    await vault.app.vault.adapter.rename(DEFAULT_ROOT, movedRoot);
+    expect(await storage.refreshAtlasStorageLocation(true)).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe(movedRoot);
+  });
+
   it('stops accepting marker-only storage after its data arrives and later disappears', async () => {
     const vault = createInMemoryApp({
       files: { [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER },

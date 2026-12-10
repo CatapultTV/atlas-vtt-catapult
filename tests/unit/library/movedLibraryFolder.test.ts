@@ -46,8 +46,13 @@ const isHidden = (path: string): boolean => path.split('/').some((part) => part.
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 60));
 
 /** Starts Atlas on a vault: the index, its first check, and the vault's events. */
-async function start(vault: InMemoryApp): Promise<Device> {
-  await initializeInMemoryAtlasStorage(vault);
+async function start(vault: InMemoryApp, discoverStorage = false): Promise<Device> {
+  if (discoverStorage) {
+    const { initializeAtlasStorage } = await import('../../../src/app/atlasStorageInit');
+    await initializeAtlasStorage(vault.app);
+  } else {
+    await initializeInMemoryAtlasStorage(vault);
+  }
   AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();
@@ -62,7 +67,7 @@ async function restart(device: InMemoryApp): Promise<Device> {
   const vault = createInMemoryApp({ files: Object.fromEntries(device.files), folders: [...device.folders] });
   if (!rootThere) vault.folders.delete(ROOT);
   for (const [key, value] of device.localStorage) vault.app.saveLocalStorage(key, value);
-  return start(vault);
+  return start(vault, true);
 }
 
 /**

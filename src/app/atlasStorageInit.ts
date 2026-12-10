@@ -564,7 +564,7 @@ export async function refreshAtlasStorageLocation(forceScan = false): Promise<bo
       return false;
     }
     const hasData = await hasSyncableStorageData(candidate.root);
-    if (hasData || (allowIncompleteMarkedStorage && candidate.root === rootPath)) {
+    if (hasData || allowIncompleteMarkedStorage) {
       setRootPath(candidate.root);
       clearStorageWarning();
       markerPending = false;
