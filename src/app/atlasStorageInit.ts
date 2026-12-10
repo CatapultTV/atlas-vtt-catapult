@@ -22,6 +22,8 @@ let rootPath = DEFAULT_ATLAS_VTT_DIR;
 let initialized = false;
 let initialization: Promise<void> | null = null;
 let warningShown = false;
+// Only a genuinely new installation may create the default folder before its marker exists.
+let mayCreateInitialStorage = false;
 
 function validRootPath(path: string): boolean {
   const parts = path.replace(/\\/g, '/').split('/');
@@ -110,6 +112,7 @@ export function initializeAtlasStorage(appInstance: App): Promise<void> {
     });
   }
   if (initialization && app === appInstance) return initialization;
+  mayCreateInitialStorage = false;
   app = appInstance;
 
   initialization = (async () => {
@@ -130,6 +133,7 @@ export function initializeAtlasStorage(appInstance: App): Promise<void> {
       const defaultExists = await app!.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
       setRootPath(DEFAULT_ATLAS_VTT_DIR);
       if (defaultExists) await ensureAtlasStorageMarker();
+      else mayCreateInitialStorage = true;
     }
 
     initialized = true;
@@ -163,11 +167,13 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
   if (await app.vault.adapter.exists(markerPath)) {
     const marker = await readMarker(markerPath);
     if (!marker) throw new Error('Atlas storage marker is unreadable');
+    mayCreateInitialStorage = false;
     return;
   }
 
   const marker: StorageMarker = { format: 'atlas-vtt-storage', version: 1 };
   await app.vault.create(markerPath, JSON.stringify(marker, null, 2));
+  mayCreateInitialStorage = false;
   setRootPath(rootPath);
 }
 
@@ -180,14 +186,24 @@ export async function refreshAtlasStorageLocation(): Promise<boolean> {
   if (await app.vault.adapter.exists(rootPath)) return true;
 
   const candidates = await findStorageCandidates();
-  if (candidates.length === 0 && rootPath === DEFAULT_ATLAS_VTT_DIR) return true;
-  if (candidates.length !== 1) {
-    showStorageWarning('Atlas cannot currently find its storage folder. Its library has not been reset or recreated.');
+  if (candidates.length === 1) {
+    setRootPath(candidates[0].root);
+    mayCreateInitialStorage = false;
+    return true;
+  }
+  if (candidates.length === 0 && mayCreateInitialStorage && rootPath === DEFAULT_ATLAS_VTT_DIR) return true;
+  if (candidates.length > 1) {
+    showStorageWarning('Atlas found more than one storage marker and cannot tell which folder contains your library. Its files have been left untouched.');
     return false;
   }
 
-  setRootPath(candidates[0].root);
-  return true;
+  showStorageWarning('Atlas cannot currently find its storage folder. Its library has not been reset or recreated.');
+  return false;
+}
+
+/** Whether this path names the marker that identifies Atlas storage. */
+export function isAtlasStorageMarkerPath(path: string): boolean {
+  return path.split('/').pop() === STORAGE_MARKER;
 }
 
 /** Updates the root when Obsidian renames the Atlas folder or one of its parents. */
@@ -199,5 +215,6 @@ export function followAtlasStorageRename(oldPath: string, newPath: string): bool
     return false;
   }
   setRootPath(nextRoot);
+  mayCreateInitialStorage = false;
   return true;
 }

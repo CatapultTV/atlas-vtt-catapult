@@ -11,7 +11,7 @@ import { isLibraryFile } from '../services/library/libraryPaths';
 import { EXTENSION_ATLASMAP, isScenePath } from '../utils/sceneFiles';
 import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
-import { followAtlasStorageRename } from '../atlasStorageInit';
+import { followAtlasStorageRename, isAtlasStorageMarkerPath } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -154,7 +154,11 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
-        if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
+        if (
+        file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
+        isAtlasStorageMarkerPath(file.path) ||
+        isScenePath(file.path)
+      ) scheduleCheck();
       })
     );
   });
