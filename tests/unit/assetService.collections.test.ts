@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const METADATA_PATH = 'atlas-vtt/.atlas-data/assets-metadata.json';
 
@@ -8,6 +8,7 @@ beforeEach(() => { (AssetService as any).instance = null; });
 
 async function setup(): Promise<AssetService & { vault: InMemoryApp }> {
   const vault = createInMemoryApp({ files: { 'goblin.webp': '' } });
+  await initializeInMemoryAtlasStorage(vault);
   const service = AssetService.getInstance(vault.app as any);
   await service.initialize();
   await service.createCollection('Winter Camp');
@@ -90,7 +91,9 @@ it('keeps a collection whose folder could not be trashed', async () => {
 });
 
 it('never lets two collections share a name or a folder', async () => {
-  const { app, folders } = createInMemoryApp();
+  const vault = createInMemoryApp();
+  await initializeInMemoryAtlasStorage(vault);
+  const { app, folders } = vault;
   const service = AssetService.getInstance(app);
   await service.initialize();
   // A folder the vault check has not taken in yet.
@@ -108,7 +111,9 @@ it('never lets two collections share a name or a folder', async () => {
 });
 
 it('gives the vault an identity and makes it the publisher of the collections it creates', async () => {
-  const { app } = createInMemoryApp();
+  const vault = createInMemoryApp();
+  await initializeInMemoryAtlasStorage(vault);
+  const { app } = vault;
   const service = AssetService.getInstance(app);
   await service.initialize();
   const vaultId = await service.getVaultId();
@@ -155,7 +160,9 @@ it('ignores folder renames outside the collections folder, and the default colle
 });
 
 it('forgets a collection whose folder was deleted in the vault', async () => {
-  const { app, files, folders } = createInMemoryApp({ files: { 'goblin.webp': '' } });
+  const vault = createInMemoryApp({ files: { 'goblin.webp': '' } });
+  await initializeInMemoryAtlasStorage(vault);
+  const { app, files, folders } = vault;
   const service = AssetService.getInstance(app);
   await service.initialize();
   await service.createCollection('Winter Camp');
@@ -200,10 +207,12 @@ it('renames the folders of older collections after their names, numbering names 
       goblin: { id: 'goblin', type: 'token', name: 'Goblin', imagePath: 'atlas-vtt/collections/default/tokens/goblin.webp', tags: [], collection: 'default', createdAt: 0, modifiedAt: 0 },
     },
   };
-  const { app, files, folders } = createInMemoryApp({
+  const vault = createInMemoryApp({
     files: { [METADATA_PATH]: JSON.stringify(metadata), 'atlas-vtt/collections/default/tokens/goblin.webp': 'IMG' },
     folders: ['atlas-vtt/collections/winter-camp', 'atlas-vtt/collections/taken'],
   });
+  await initializeInMemoryAtlasStorage(vault);
+  const { app, files, folders } = vault;
   const service = AssetService.getInstance(app);
   await service.initialize();
 
@@ -247,7 +256,9 @@ it('forgets a collection whose folder was moved out of the collections folder', 
 
 it('never waits for Obsidian to ask about updating links when it renames a folder', async () => {
   const metadata = { version: 2, collections: { default: { id: 'default', uid: 'u', name: '5e', version: 1, settings: { conditions: [] }, tags: {}, createdAt: 0 } }, assets: {} };
-  const { app, folders } = createInMemoryApp({ files: { [METADATA_PATH]: JSON.stringify(metadata) }, folders: ['atlas-vtt/collections/default'] });
+  const vault = createInMemoryApp({ files: { [METADATA_PATH]: JSON.stringify(metadata) }, folders: ['atlas-vtt/collections/default'] });
+  await initializeInMemoryAtlasStorage(vault);
+  const { app, folders } = vault;
   // Obsidian renames the folder, reports it, and then waits for the user to answer its "Update links" dialog.
   const renameListeners: Array<(file: { path: string }, oldPath: string) => void> = [];
   app.vault.on = vi.fn((_name: string, listener: (file: { path: string }, oldPath: string) => void) => { renameListeners.push(listener); return listener; }) as never;

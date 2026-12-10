@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AssetService } from '../../src/app/services/AssetService';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage } from '../mocks/inMemoryVault';
 
 describe('AssetService hidden metadata saves', () => {
   beforeEach(() => {
@@ -9,7 +9,11 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('persists metadata without failing when hidden metadata path exists but is not indexed', async () => {
-    const { app } = createInMemoryApp();
+    const vault = createInMemoryApp();
+    const { app } = vault;
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
+    await initializeInMemoryAtlasStorage(vault);
     const service = AssetService.getInstance(app as any);
 
     await expect(
@@ -23,7 +27,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('registers on-disk collections missing from metadata', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',

@@ -2,12 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AssetService } from '../../src/app/services/AssetService';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage } from '../mocks/inMemoryVault';
 
 const METADATA_PATH = 'atlas-vtt/.atlas-data/assets-metadata.json';
 
-function seededApp(): ReturnType<typeof createInMemoryApp> {
-  return createInMemoryApp({
+async function seededApp(): Promise<ReturnType<typeof createInMemoryApp>> {
+  const vault = createInMemoryApp({
     folders: ['atlas-vtt/collections', 'atlas-vtt/collections/default'],
     files: {
       [METADATA_PATH]: JSON.stringify({
@@ -22,6 +22,8 @@ function seededApp(): ReturnType<typeof createInMemoryApp> {
       'atlas-vtt/assets/goblin.webp': 'WEBP',
     },
   });
+  await initializeInMemoryAtlasStorage(vault);
+  return vault;
 }
 
 describe('AssetService metadata loading', () => {
@@ -30,23 +32,23 @@ describe('AssetService metadata loading', () => {
   });
 
   it('reads the index once and answers queries from memory', async () => {
-    const { app } = seededApp();
+    const { app } = await seededApp();
     const service = AssetService.getInstance(app as any);
 
     await Promise.all([service.initialize(), service.initialize()]);
     await service.initialize();
-    expect(app.vault.adapter.read).toHaveBeenCalledTimes(1);
+    expect(app.vault.adapter.read.mock.calls.filter(([path]) => path === METADATA_PATH)).toHaveLength(1);
 
     const tokens = await service.getAssets('default', 'token');
     await service.getAssets('default');
     await service.getCollectionTags('default', 'tokens');
 
     expect(tokens.map((asset) => asset.id)).toEqual(['token-1']);
-    expect(app.vault.adapter.read).toHaveBeenCalledTimes(1);
+    expect(app.vault.adapter.read.mock.calls.filter(([path]) => path === METADATA_PATH)).toHaveLength(1);
   });
 
   it('takes in record files changed on disk on an explicit refresh, never the cache again', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     const service = AssetService.getInstance(app as any);
     await service.initialize();
     // The folder took its collection's name at startup.
@@ -59,11 +61,11 @@ describe('AssetService metadata loading', () => {
     await service.refreshMetadata();
 
     expect((await service.getAssetById('token-1'))?.name).toBe('Hobgoblin');
-    expect(app.vault.adapter.read).toHaveBeenCalledTimes(1);
+    expect(app.vault.adapter.read.mock.calls.filter(([path]) => path === METADATA_PATH)).toHaveLength(1);
   });
 
   it('keeps a save made while a refresh was reading the file', async () => {
-    const { app } = seededApp();
+    const { app } = await seededApp();
     const service = AssetService.getInstance(app as any);
     await service.initialize();
     const recordPath = 'atlas-vtt/collections/Default/tokens/token-1.json';
@@ -91,7 +93,7 @@ describe('AssetService metadata loading', () => {
   });
 
   it('keeps the loaded index when a refresh finds the file unreadable', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     const service = AssetService.getInstance(app as any);
     await service.initialize();
 
@@ -102,7 +104,7 @@ describe('AssetService metadata loading', () => {
   });
 
   it('only reads the index on a refresh and leaves checking it against the vault to startup', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     const service = AssetService.getInstance(app as any);
     await service.initialize();
 
@@ -114,7 +116,7 @@ describe('AssetService metadata loading', () => {
   });
 
   it('checks the index against the vault only once Obsidian has listed its files', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     files.delete('atlas-vtt/assets/goblin.webp');
     files.set('Notes/Session.md', 'notes');
     let layoutReady = (): void => {};
@@ -131,7 +133,7 @@ describe('AssetService metadata loading', () => {
   });
 
   it('keeps a token whose image is on disk but not yet in the vault\'s file list', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     files.set('Notes/Session.md', 'notes');
     const listed = app.vault.getFiles.getMockImplementation()!;
     app.vault.getFiles = vi.fn(() => listed().filter((file: { path: string }) => file.path !== 'atlas-vtt/assets/goblin.webp'));
@@ -142,7 +144,7 @@ describe('AssetService metadata loading', () => {
   });
 
   it('keeps a copy of an unreadable index before rebuilding it from the collection files', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     files.set(METADATA_PATH, '{"collections": {');
     files.set('atlas-vtt/collections/default/tokens/wolf.webp', 'WEBP');
     const service = AssetService.getInstance(app as any);
@@ -155,7 +157,7 @@ describe('AssetService metadata loading', () => {
   });
 
   it('leaves an unreadable index untouched when it cannot keep a copy', async () => {
-    const { app, files } = seededApp();
+    const { app, files } = await seededApp();
     files.set(METADATA_PATH, '{"collections": {');
     app.vault.adapter.copy = vi.fn(async () => { throw new Error('Disk full'); });
     const service = AssetService.getInstance(app as any);
