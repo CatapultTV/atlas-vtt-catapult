@@ -11,7 +11,7 @@ import { isLibraryFile } from '../services/library/libraryPaths';
 import { EXTENSION_ATLASMAP, isScenePath } from '../utils/sceneFiles';
 import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
-import { followAtlasStorageRename, isAtlasStorageMarkerPath } from '../atlasStorageInit';
+import { followAtlasStorageRename, isAtlasStorageMarkerPath, refreshAtlasStorageLocation } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -111,6 +111,9 @@ export function registerVaultSync(plugin: Plugin): void {
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
       followAtlasStorageRename(oldPath, file.path);
+      if (file instanceof TFile && isAtlasStorageMarkerPath(file.path)) {
+        runInBackground(refreshAtlasStorageLocation(true), 'Resolving a moved Atlas storage marker');
+      }
       if (file instanceof TFolder) {
         // The open map first, so its next autosave cannot write the old folder back.
         getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
@@ -131,6 +134,9 @@ export function registerVaultSync(plugin: Plugin): void {
 
   plugin.registerEvent(
     app.vault.on('delete', (file) => {
+      if (file instanceof TFile && isAtlasStorageMarkerPath(file.path)) {
+        runInBackground(refreshAtlasStorageLocation(true), 'Resolving a moved Atlas storage marker');
+      }
       if (file instanceof TFile && file.extension === EXTENSION_ATLASMAP) {
         closeMapTab(app, file.path);
         deletedMaps.add(file.path);
@@ -143,6 +149,9 @@ export function registerVaultSync(plugin: Plugin): void {
   // A sync tool rewrites library files in place: the check takes their new content into the index.
   plugin.registerEvent(
     app.vault.on('modify', (file) => {
+      if (isAtlasStorageMarkerPath(file.path)) {
+        runInBackground(refreshAtlasStorageLocation(true), 'Checking Atlas storage markers');
+      }
       if (isLibraryFile(file.path)) scheduleCheck();
     })
   );
@@ -154,6 +163,9 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
+        if (isAtlasStorageMarkerPath(file.path)) {
+          runInBackground(refreshAtlasStorageLocation(true), 'Checking Atlas storage markers');
+        }
         if (
           file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
           isAtlasStorageMarkerPath(file.path) ||

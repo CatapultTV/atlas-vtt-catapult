@@ -86,6 +86,22 @@ describe('Atlas storage location recovery', () => {
     expect(storage.getAtlasStorageRoot()).toBe(syncedRoot);
   });
 
+  it('validates the current marker without enumerating every vault file on routine checks', async () => {
+    const vault = createInMemoryApp({
+      files: {
+        [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER,
+        [`${DEFAULT_ROOT}/library.json`]: '{}',
+      },
+    });
+    const storage = await loadStorage();
+
+    await storage.initializeAtlasStorage(vault.app);
+    vi.mocked(vault.app.vault.getFiles).mockClear();
+
+    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
+    expect(vault.app.vault.getFiles).not.toHaveBeenCalled();
+  });
+
   it('finds the new marker even while the old folder still exists', async () => {
     const vault = createInMemoryApp({
       files: {

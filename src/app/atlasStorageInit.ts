@@ -26,6 +26,8 @@ let existingInstallation = false;
 let markerPending = false;
 let allowIncompleteMarkedStorage = false;
 let warningShown = false;
+let warningNotice: ReturnType<typeof showNotice> | null = null;
+let ambiguousStorage = false;
 let storageNotice: ReturnType<typeof showNoticeWithAction> | null = null;
 let storageChoiceKey: string | null = null;
 let pendingStorageChoice: (() => Promise<void>) | null = null;
@@ -123,11 +125,17 @@ function hideStorageChoice(): void {
   pendingStorageChoice = null;
 }
 
+function clearStorageWarning(): void {
+  warningNotice?.hide();
+  warningNotice = null;
+  warningShown = false;
+}
+
 function showStorageWarning(message: string): void {
   hideStorageChoice();
   if (warningShown) return;
   warningShown = true;
-  showNotice(message, 0);
+  warningNotice = showNotice(message, 0);
 }
 
 function showStorageChoice(message: string, actionLabel: string, action: () => Promise<void>): void {
@@ -150,7 +158,7 @@ function showStorageChoice(message: string, actionLabel: string, action: () => P
 }
 
 function waitForStorageSelection(appInstance: App): Promise<boolean> {
-  return new Promise<boolean>((resolve, reject) => {
+  return new Promise<boolean>((resolve) => {
     let settled = false;
     let scanning = false;
     let scanAgain = false;
@@ -187,6 +195,8 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       settled = true;
       setRootPath(root);
       existingInstallation = wasExisting;
+      ambiguousStorage = false;
+      clearStorageWarning();
       markerPending = pendingMarker;
       allowIncompleteMarkedStorage = allowIncompleteMarker;
       initialized = true;
@@ -213,6 +223,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
 
     const chooseDefault = async (): Promise<void> => {
       const candidates = await findStorageCandidates();
+      if (settled) return;
       if (candidates.length === 1) {
         const candidate = candidates[0]!;
         const hasData = await hasStorageData(candidate.root);
@@ -225,6 +236,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       }
 
       const existed = await appInstance.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
+      if (settled) return;
       if (!existed) {
         try {
           await appInstance.vault.createFolder(DEFAULT_ATLAS_VTT_DIR);
@@ -233,6 +245,19 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
         }
       }
       const wasExisting = existed && await hasStorageData(DEFAULT_ATLAS_VTT_DIR);
+      const markersAfterFolderCreation = await findStorageCandidates();
+      if (settled) return;
+      if (markersAfterFolderCreation.length > 1) {
+        ambiguousStorage = true;
+        showStorageWarning(t('storage.multipleMarkers'));
+        return;
+      }
+      if (markersAfterFolderCreation.length === 1) {
+        const candidate = markersAfterFolderCreation[0]!;
+        const hasData = await hasStorageData(candidate.root);
+        finish(candidate.root, true, false, !hasData);
+        return;
+      }
       finish(DEFAULT_ATLAS_VTT_DIR, wasExisting, true, false);
     };
 
@@ -245,10 +270,13 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       scanning = true;
       try {
         const candidates = await findStorageCandidates();
+        if (settled) return;
         if (candidates.length > 1) {
+          ambiguousStorage = true;
           showStorageWarning(t('storage.multipleMarkers'));
           return;
         }
+        ambiguousStorage = false;
         if (candidates.length === 1) {
           const candidate = candidates[0]!;
           if (await hasStorageData(candidate.root)) {
@@ -264,6 +292,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
         }
 
         const legacyFolderExists = await appInstance.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
+        if (settled) return;
         showStorageChoice(
           legacyFolderExists ? t('storage.legacyPrompt') : t('storage.newPrompt'),
           legacyFolderExists ? t('storage.useExisting') : t('storage.createNew'),
@@ -322,7 +351,8 @@ export function initializeAtlasStorage(appInstance: App): Promise<boolean> {
   markerPending = false;
   allowIncompleteMarkedStorage = false;
   existingInstallation = false;
-  warningShown = false;
+  ambiguousStorage = false;
+  clearStorageWarning();
 
   initialization = (async () => {
     if (!appInstance.workspace.layoutReady) {
@@ -396,8 +426,22 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
  * Revalidates the marker before storage reads or writes. If the old folder
  * still exists after an external move, a marker elsewhere takes precedence.
  */
-export async function refreshAtlasStorageLocation(): Promise<boolean> {
+export async function refreshAtlasStorageLocation(forceScan = false): Promise<boolean> {
   if (!app) return false;
+
+  const currentMarkerPath = markerPathFor(rootPath);
+  if (!forceScan && !ambiguousStorage && await app.vault.adapter.exists(currentMarkerPath)) {
+    const marker = await readMarker(currentMarkerPath);
+    if (!marker) {
+      showStorageWarning(t('storage.invalidMarker', { path: currentMarkerPath }));
+      return false;
+    }
+    if (markerPending || allowIncompleteMarkedStorage || await hasStorageData(rootPath)) {
+      clearStorageWarning();
+      return true;
+    }
+    return false;
+  }
 
   let candidates: StorageCandidate[];
   try {
@@ -407,15 +451,18 @@ export async function refreshAtlasStorageLocation(): Promise<boolean> {
   }
 
   if (candidates.length > 1) {
+    ambiguousStorage = true;
     showStorageWarning(t('storage.multipleMarkers'));
     return false;
   }
+  ambiguousStorage = false;
 
   if (candidates.length === 1) {
     const candidate = candidates[0]!;
     const hasData = await hasStorageData(candidate.root);
     if (hasData || (allowIncompleteMarkedStorage && candidate.root === rootPath) || (markerPending && candidate.root === rootPath)) {
       setRootPath(candidate.root);
+      clearStorageWarning();
       markerPending = false;
       if (hasData) allowIncompleteMarkedStorage = false;
       return true;
