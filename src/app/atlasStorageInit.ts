@@ -90,22 +90,20 @@ function showStorageWarning(message: string): void {
   warningNotice = showNotice(message, 0);
 }
 
+/** Returns the manually selected library when valid, otherwise the best discovered library. */
+async function findExistingStorageRoot(): Promise<string | null> {
+  const manual = manualRoot();
+  if (manual && await hasStorageData(manual)) return manual;
+  return (await findStorageCandidates())[0] ?? null;
+}
+
 async function resolveStorage(currentGeneration: number): Promise<boolean> {
   if (!app) throw new Error('Atlas storage cannot be resolved without an Obsidian app');
   const isCurrent = (): boolean => generation === currentGeneration && app !== null;
-  const manual = manualRoot();
-  if (manual && await hasStorageData(manual)) {
-    if (!isCurrent()) return false;
-    setRootPath(manual);
-    existingInstallation = true;
-    initialized = true;
-    return true;
-  }
-
-  const candidates = await findStorageCandidates();
+  const existingRoot = await findExistingStorageRoot();
   if (!isCurrent()) return false;
-  if (candidates.length > 0) {
-    setRootPath(candidates[0]!);
+  if (existingRoot) {
+    setRootPath(existingRoot);
     existingInstallation = true;
     initialized = true;
     return true;
@@ -197,26 +195,20 @@ export async function setManualAtlasStorageRoot(path: string): Promise<void> {
 export async function useAutomaticAtlasStorage(): Promise<void> {
   if (!app) return;
   app.saveLocalStorage(MANUAL_ROOT_KEY, null);
-  if (!(await refreshAtlasStorageLocation(true))) throw new Error('No Atlas library could be found in the vault');
+  if (!(await refreshAtlasStorageLocation())) throw new Error('No Atlas library could be found in the vault');
 }
 
 /** Rechecks the manual path or chooses the highest-priority valid library in the vault. */
-export async function refreshAtlasStorageLocation(_forceScan = false): Promise<boolean> {
+export async function refreshAtlasStorageLocation(): Promise<boolean> {
   if (!app) return false;
-  const manual = manualRoot();
-  if (manual && await hasStorageData(manual)) {
-    setRootPath(manual);
-    initialized = true;
-    return true;
-  }
-  const candidates = await findStorageCandidates();
-  if (candidates.length === 0) {
+  const existingRoot = await findExistingStorageRoot();
+  if (!existingRoot) {
     existingInstallation = false;
     initialized = false;
     showStorageWarning(t('storage.missing'));
     return false;
   }
-  setRootPath(candidates[0]!);
+  setRootPath(existingRoot);
   existingInstallation = true;
   initialized = true;
   warningNotice?.hide();
