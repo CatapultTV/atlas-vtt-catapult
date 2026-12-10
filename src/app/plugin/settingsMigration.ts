@@ -4,6 +4,7 @@ import { foreignHotkeys, readHotkeyOverrides } from '../keyboard/hotkeyOverrides
 import { deviceStorage, INPUT_MODE_STORAGE_KEY, isInputMode } from '../services/deviceSettings';
 import type { PluginDataStore } from '../services/SettingsService';
 import { isStoredPreset } from '../services/systemPresets/presetFiles';
+import { ATLAS_VTT_DIR } from '../services/assetPaths';
 import type { SystemPresetFiles } from '../services/systemPresets/SystemPresetFiles';
 
 /** Set in this device's local storage once its settings were carried over; never in a synced file. */
@@ -13,7 +14,7 @@ export const SETTINGS_MIGRATED_KEY = 'atlas-vtt:settings-in-plugin-data';
  * Where Atlas kept its settings before: the hidden data folder, which Obsidian Sync skips, and
  * the older place beside it. The files stay where they are, for an older Atlas on the vault.
  */
-const OLD_SETTINGS_PATHS = ['atlas-vtt/.atlas-data/settings.json', 'atlas-vtt/settings.json'];
+const oldSettingsPaths = (): string[] => [`${ATLAS_VTT_DIR}/.atlas-data/settings.json`, `${ATLAS_VTT_DIR}/settings.json`];
 
 /** Keys of the old settings that are no preferences: presets became files, the input mode a device fact. */
 const MOVED_KEYS = ['systemPresets', 'navigation'];
@@ -22,7 +23,7 @@ type DeviceStorage = Pick<App, 'loadLocalStorage' | 'saveLocalStorage'>;
 
 async function readOldSettings(app: App): Promise<{ path: string; settings: Record<string, unknown> } | null> {
   const { adapter } = app.vault;
-  for (const path of OLD_SETTINGS_PATHS) {
+  for (const path of oldSettingsPaths()) {
     if (!(await adapter.exists(path))) continue;
     try {
       const parsed: unknown = JSON.parse(await adapter.read(path));

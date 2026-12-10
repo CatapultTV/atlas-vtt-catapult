@@ -118,7 +118,7 @@ export interface Tag {
 
 // ─── Constants ──────────────────────────────────────────────────────
 
-export const ATLAS_VTT_DIR = 'atlas-vtt';
+export { ATLAS_VTT_DIR } from '../../../services/assetPaths';
 
 // ─── Selection ──────────────────────────────────────────────────────
 

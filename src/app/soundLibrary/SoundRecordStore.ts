@@ -9,8 +9,8 @@ import { isNewerSound, readStoredSound, soundAfterMove, soundFileText, withChang
 const SUFFIX = '.json';
 const NO_SOUNDS: readonly StoredSound[] = [];
 
-const SOUND_LAYOUT: RecordLayout<StoredSound> = {
-  root: RECORDS_FOLDER,
+const soundLayout = (): RecordLayout<StoredSound> => ({
+  get root() { return RECORDS_FOLDER; },
   kind: 'sound record',
   isRecordPath: (path) => parentPath(path) === RECORDS_FOLDER && path.toLowerCase().endsWith(SUFFIX),
   read: readStoredSound,
@@ -19,11 +19,11 @@ const SOUND_LAYOUT: RecordLayout<StoredSound> = {
   recordPathIn: (path) => path,
   freeNamedPath: (name, isTaken) => freeNamedPath(RECORDS_FOLDER, nameStem(name, 'sound'), SUFFIX, isTaken),
   isNamedAfter: () => true,
-};
+});
 
 class SoundRecordFiles extends RecordFiles<StoredSound> {
   constructor(app: App) {
-    super(app, SOUND_LAYOUT);
+    super(app, soundLayout());
   }
 }
 

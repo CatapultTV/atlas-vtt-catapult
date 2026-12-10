@@ -9,7 +9,12 @@ import { TEMPLATE_EXTENSION } from './templateFiles';
 import { t } from '../../i18n';
 
 /** New templates are written here; the library reads `.atlastemplate` files anywhere. */
-export const TEMPLATE_FOLDER = `${ATLAS_VTT_DIR}/statblock-templates`;
+export let TEMPLATE_FOLDER = `${ATLAS_VTT_DIR}/statblock-templates`;
+
+/** Called by the storage resolver whenever Atlas's root folder changes. */
+export function setTemplateStorageRoot(root: string): void {
+  TEMPLATE_FOLDER = `${root}/statblock-templates`;
+}
 
 const FALLBACK_NAME = 'New template';
 

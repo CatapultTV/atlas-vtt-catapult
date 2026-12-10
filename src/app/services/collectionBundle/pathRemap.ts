@@ -6,7 +6,7 @@ import { sceneSnapshotFolder } from '../../snapshots/snapshotPaths';
 import { mapStrings } from '../../utils/mapStrings';
 import { TEMPLATE_FOLDER, templateFileName, templatePathIn } from '../../statblocks/library/templatePaths';
 
-const GLOBAL_ASSETS_PREFIX = `${GLOBAL_ASSETS_DIR}/`;
+const globalAssetsPrefix = (): string => `${GLOBAL_ASSETS_DIR}/`;
 
 export type PathMap = ReadonlyMap<string, string>;
 
@@ -168,7 +168,7 @@ export function planImportPaths(files: readonly BundleFile[], rules: ImportPathR
       const target = `${targetPrefix}${path.slice(sourcePrefix.length)}`;
       if (isUsersFile(target)) unplaced.push({ file, folder: parentPath(target) });
       else place(file, target);
-    } else if (path.startsWith(GLOBAL_ASSETS_PREFIX)) {
+    } else if (path.startsWith(globalAssetsPrefix())) {
       if (!rules.existsInVault(path) || rules.hasSameContent(file)) place(file, path);
       else unplaced.push({ file, folder: parentPath(path) });
     } else if (REUSABLE_FILE_ROLES.has(file.role) && !path.startsWith(`${ATLAS_VTT_DIR}/`) && rules.existsInVault(path)) {

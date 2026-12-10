@@ -30,6 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
+import { ensureAtlasStorageMarker, refreshAtlasStorageLocation, waitForAtlasStorage } from '../atlasStorageInit';
 
 export interface BaseAsset {
   id: string;
@@ -240,8 +241,8 @@ export interface AssetTransferCommit {
  * `collection.json`, `library.json`; see `library/`). Hidden on purpose: every
  * device builds its own from the files, so sync tools must not carry it.
  */
-const ASSETS_METADATA_PATH = getDataFilePath(`${ATLAS_VTT_DIR}/assets-metadata.json`);
-const LEGACY_ASSETS_METADATA_PATH = LEGACY_INDEX_FILE;
+const assetsMetadataPath = (): string => getDataFilePath(`${ATLAS_VTT_DIR}/assets-metadata.json`);
+const legacyAssetsMetadataPath = (): string => LEGACY_INDEX_FILE;
 /** A sync tool may be rewriting the index; a few more reads ride that out. */
 const METADATA_READ_OPTIONS = { retries: 3, retryDelayMs: 200 };
 /** The key under which the cache keeps the library's device-local bookkeeping. */
@@ -264,8 +265,6 @@ export class AssetService {
   private readonly folderRenames = new Set<string>();
   private readonly reconciledListeners = new Set<(result: VaultReconciliation) => void>();
   private library: LibrarySync;
-  /** Whether the folder the library lives in is out of the vault; see `followLibraryFolder`. */
-  private libraryAway = false;
   /** Above zero while Atlas changes the index by itself (loading, a vault check); saves then reach only the cache. */
   private automaticDepth = 0;
   /** A vault check waiting for files that look like copies to stand long enough. */
@@ -296,7 +295,10 @@ export class AssetService {
   }
 
   private async initializeStorage(): Promise<void> {
+    await waitForAtlasStorage();
+    if (!(await refreshAtlasStorageLocation())) throw new Error('Atlas storage folder is missing; refusing to create a replacement library');
     await this.ensureDirectory(ATLAS_VTT_DIR);
+    await ensureAtlasStorageMarker();
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
     await this.loadMetadata();
@@ -393,7 +395,8 @@ export class AssetService {
    */
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
-    const paths = legacyApplies ? [ASSETS_METADATA_PATH, LEGACY_ASSETS_METADATA_PATH] : [ASSETS_METADATA_PATH];
+    const currentPath = assetsMetadataPath();
+    const paths = legacyApplies ? [currentPath, legacyAssetsMetadataPath()] : [currentPath];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
@@ -564,14 +567,15 @@ export class AssetService {
       if (!this.metadata) return;
       const snapshot = snapshotIndex(this.metadata);
       let failure: Error | null = null;
+      const storageExists = await this.app.vault.adapter.exists(ATLAS_VTT_DIR);
+      if (!storageExists && persistFiles) failure = new Error('Atlas storage folder is missing; changes were not saved');
       try {
-        if (persistFiles) await this.library.persist(snapshot);
+        if (persistFiles && storageExists) await this.library.persist(snapshot);
       } catch (error) {
         failure = error instanceof Error ? error : new Error(String(error));
       }
-      // The cache follows even when a library file failed, so this device keeps what the files will get on the next save.
-      // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
-      if (!this.libraryAway || this.app.vault.getFolderByPath(COLLECTIONS_DIR)) {
+      // Never recreate a missing root while a move or external sync is still being resolved.
+      if (storageExists) {
         await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(this.library.bookkeeping)));
       }
       if (failure) throw failure;
@@ -593,8 +597,9 @@ export class AssetService {
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
-    await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
-    await this.app.vault.adapter.write(ASSETS_METADATA_PATH, content);
+    const path = assetsMetadataPath();
+    await this.ensureDirectoryViaAdapter(path.substring(0, path.lastIndexOf('/')));
+    await this.app.vault.adapter.write(path, content);
   }
 
   /**
@@ -856,12 +861,7 @@ export class AssetService {
   reconcileWithVault(deleted: ReadonlySet<string> = new Set()): Promise<VaultReconciliation> {
     return this.indexLock.run(async () => {
       await this.ensureLoaded();
-      const folder = await this.followLibraryFolder();
-      if (folder.away) {
-        const nothing = nothingReconciled(folder.changed);
-        if (folder.changed) this.notifyReconciled(nothing);
-        return nothing;
-      }
+      if (!(await refreshAtlasStorageLocation())) return nothingReconciled(false);
       const check: { result?: VaultReconciliation } = {};
       // Its reads mostly find cached data and would run on as one long task: the browser gets turns between them.
       const pace = workSlices();
@@ -881,39 +881,11 @@ export class AssetService {
         return result.changed;
       });
       const reconciled = check.result!;
-      if (folder.changed) reconciled.changed = true;
       for (const id of reconciled.missingFolders) await this.ensureCollectionStructure(id);
       await this.applyVaultFileOps(reconciled);
       if (reconciled.changed) this.notifyReconciled(reconciled);
       return reconciled;
     });
-  }
-
-  /**
-   * Follows the folder the library lives in. Atlas reads its library at that
-   * place alone, so a folder moved, renamed or deleted takes the library with
-   * it, as a sync tool that has not delivered it would: the index lets go of
-   * it, nothing of it is looked for elsewhere, and nothing is made in its place
-   * that would stand in the way of its return. With the folder back, the
-   * library is loaded as at a start. A folder Obsidian has not listed yet is
-   * still on the disk, and no reason to let go of anything. Returns whether the
-   * library is away, and whether that changed.
-   */
-  private async followLibraryFolder(): Promise<{ away: boolean; changed: boolean }> {
-    const away = !this.app.vault.getFolderByPath(COLLECTIONS_DIR) && !(await this.app.vault.adapter.exists(COLLECTIONS_DIR));
-    if (away === this.libraryAway) return { away, changed: false };
-    // No save is under way while the index is replaced.
-    await this.writes.run(async () => {});
-    this.libraryAway = away;
-    if (away) {
-      // An empty library whose files count as read: one the GM starts in its place meanwhile is written like any other.
-      this.metadata = await this.createDefaultMetadata();
-      this.library.restore(emptyLibraryState());
-    } else {
-      this.library = new LibrarySync(this.app);
-      await this.loadMetadata();
-    }
-    return { away, changed: true };
   }
 
   /** Assets whose record file this device has read or written; their art or map missing for now does not remove them. */
@@ -1447,7 +1419,7 @@ export class AssetService {
   async refreshMetadata(): Promise<void> {
     await this.ensureLoaded();
     await this.indexLock.run(async () => {
-      if ((await this.followLibraryFolder()).away) return;
+      if (!(await refreshAtlasStorageLocation())) return;
       await this.automatically(async () => (await this.readLibraryFiles()).changed);
     });
   }

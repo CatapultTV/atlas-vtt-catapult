@@ -1,23 +1,36 @@
 import { t } from '../i18n';
-export const ATLAS_VTT_DIR = 'atlas-vtt';
-export const COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
-export const GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
 
-const COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
+/** The default location used by existing Atlas installations. */
+export const DEFAULT_ATLAS_VTT_DIR = 'atlas-vtt';
+
+/** These live bindings are updated together when the storage folder moves. */
+export let ATLAS_VTT_DIR = DEFAULT_ATLAS_VTT_DIR;
+export let COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
+export let GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
+export let THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
+
+export function setAtlasStorageRoot(root: string): void {
+  ATLAS_VTT_DIR = root;
+  COLLECTIONS_DIR = `${root}/collections`;
+  GLOBAL_ASSETS_DIR = `${root}/assets`;
+  THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
+}
 
 /** The vault folder of a collection. */
 export const collectionFolderPath = (id: string): string => `${COLLECTIONS_DIR}/${id}`;
 
-/** The id of a collection folder (`atlas-vtt/collections/goblins` → `goblins`), or null for any other path. */
+/** The id of a collection folder, or null for any other path. */
 export function collectionIdOfFolder(path: string): string | null {
-  const id = path.startsWith(COLLECTIONS_PREFIX) ? path.slice(COLLECTIONS_PREFIX.length) : '';
+  const prefix = `${COLLECTIONS_DIR}/`;
+  const id = path.startsWith(prefix) ? path.slice(prefix.length) : '';
   return id && !id.includes('/') ? id : null;
 }
 
-/** The collection whose folder holds `path` (`atlas-vtt/collections/goblins/tokens/a.webp` → `goblins`), or null. */
+/** The collection whose folder holds `path`, or null. */
 export function collectionIdOfPath(path: string | null | undefined): string | null {
-  if (!path?.startsWith(COLLECTIONS_PREFIX)) return null;
-  const rest = path.slice(COLLECTIONS_PREFIX.length);
+  const prefix = `${COLLECTIONS_DIR}/`;
+  if (!path?.startsWith(prefix)) return null;
+  const rest = path.slice(prefix.length);
   const slash = rest.indexOf('/');
   return slash > 0 ? rest.slice(0, slash) : null;
 }

@@ -27,11 +27,12 @@ export const snapshotFilePath = (folder: string, id: string): string => `${folde
 
 export const snapshotThumbnailPath = (folder: string, id: string): string => `${folder}/${id}.jpg`;
 
-const SNAPSHOT_FILE = new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${SNAPSHOTS_FOLDER}/([^/]+)/[^/]+$`);
+const escapeRegExp = (value: string): string => value.replace(/[{}.*+?^$()|[\]\\]/g, '\\$&');
+const snapshotFilePattern = (): RegExp => new RegExp('^' + escapeRegExp(COLLECTIONS_DIR) + '/([^/]+)/' + SNAPSHOTS_FOLDER + '/([^/]+)/[^/]+$');
 
 /** The collection and scene a file in a scene's snapshot folder belongs to, or null for any other path. */
 export function snapshotOwnerOf(path: string): { collectionId: string; sceneId: string } | null {
-  const match = SNAPSHOT_FILE.exec(path);
+  const match = snapshotFilePattern().exec(path);
   return match ? { collectionId: match[1]!, sceneId: match[2]! } : null;
 }
 

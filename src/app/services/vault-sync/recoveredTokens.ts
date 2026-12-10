@@ -1,5 +1,5 @@
 import type { Asset, AssetMetadata, GroupTokenRef, TokenAsset } from '../AssetService';
-import { GLOBAL_ASSETS_DIR } from '../assetPaths';
+import { ATLAS_VTT_DIR, GLOBAL_ASSETS_DIR } from '../assetPaths';
 import { defaultCollectionIdOf } from '../collectionRecords';
 import { groupTokenRefs, ownedPaths, primaryPath } from './assetFiles';
 import { isRecoveredId, recoveredId, recoveredTokenName, stemOf } from './recoveredIds';
@@ -7,11 +7,12 @@ import { prettifyIdentifier } from '../collectionRecords';
 import { isReservedCollectionPath } from './reservedPaths';
 import { extensionOf, takesExtension } from '../../utils/assetFormats';
 
-const COLLECTION_TOKEN = /^atlas-vtt\/collections\/([^/]+)\/(?:.+\/)?tokens\/.+$/i;
+const escapeRegExp = (value: string): string => value.replace(/[{}.*+?^$()|[\]\\]/g, '\\$&');
+const collectionTokenPattern = (): RegExp => new RegExp('^' + escapeRegExp(ATLAS_VTT_DIR) + '/collections/([^/]+)/(?:.+/)?tokens/.+$', 'i');
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 /** Token art: an image, or a video a token plays. */
 const isTokenArt = (path: string): boolean => IMAGE.test(path) || takesExtension('token-video', extensionOf(path));
-const GROUP_THUMBNAILS = [`${GLOBAL_ASSETS_DIR}/encounter-thumbnails/`, `${GLOBAL_ASSETS_DIR}/player-thumbnails/`];
+const groupThumbnailPrefixes = (): string[] => [`${GLOBAL_ASSETS_DIR}/encounter-thumbnails/`, `${GLOBAL_ASSETS_DIR}/player-thumbnails/`];
 
 /** Token art used by encounters and player groups, with the collection of the first group that uses it. */
 function groupArtwork(metadata: AssetMetadata): Map<string, string> {
@@ -36,8 +37,8 @@ export function tidyRecoveredTokens(metadata: AssetMetadata, now: number): boole
   for (const [id, asset] of Object.entries(metadata.assets)) {
     if (asset.type !== 'token' || !asset.imagePath) continue;
     const recovered = id.startsWith('token-recovered-');
-    const isGroupThumbnail = GROUP_THUMBNAILS.some((prefix) => asset.imagePath.startsWith(prefix));
-    if (isGroupThumbnail || (recovered && !COLLECTION_TOKEN.test(asset.imagePath) && !groupArt.has(asset.imagePath))) {
+    const isGroupThumbnail = groupThumbnailPrefixes().some((prefix) => asset.imagePath.startsWith(prefix));
+    if (isGroupThumbnail || (recovered && !collectionTokenPattern().test(asset.imagePath) && !groupArt.has(asset.imagePath))) {
       delete metadata.assets[id];
       changed = true;
       continue;
@@ -137,7 +138,7 @@ export function adoptTokenArtwork(metadata: AssetMetadata, files: ReadonlySet<st
   let changed = false;
   for (const path of [...files].sort()) {
     if (!isTokenArt(path) || owned.has(path) || isReservedCollectionPath(path)) continue;
-    const collection = COLLECTION_TOKEN.exec(path)?.[1] ?? groupArt.get(path);
+    const collection = collectionTokenPattern().exec(path)?.[1] ?? groupArt.get(path);
     const id = recoveredId('token', path);
     if (!collection || metadata.assets[id]) continue;
 

@@ -1,16 +1,17 @@
 import type { Asset, AssetMetadata, BaseAsset, MapAsset, SceneAsset } from '../AssetService';
-import { collectionFolderPath, collectionIdOfPath } from '../assetPaths';
+import { COLLECTIONS_DIR, collectionFolderPath, collectionIdOfPath } from '../assetPaths';
 import { parseGroupTokenRefs } from '../assetMetadataGuards';
 import { isRecord } from '../../utils/guards';
 import { prettifyIdentifier } from '../collectionRecords';
 import { recoveredId, stemOf } from './recoveredIds';
 import { isReservedCollectionPath } from './reservedPaths';
 
-const MAP_JSON = /^atlas-vtt\/collections\/([^/]+)\/maps\/(.+)\.json$/;
-const TYPED_JSON = /^atlas-vtt\/collections\/([^/]+)\/(scenes|encounters|players|characters|statblocks)\/(.+)\.json$/;
+const escapeRegExp = (value: string): string => value.replace(/[{}.*+?^$()|[\]\\]/g, '\\$&');
+const mapJsonPattern = (): RegExp => new RegExp('^' + escapeRegExp(COLLECTIONS_DIR) + '/([^/]+)/maps/(.+)\\.json$');
+const typedJsonPattern = (): RegExp => new RegExp('^' + escapeRegExp(COLLECTIONS_DIR) + '/([^/]+)/(scenes|encounters|players|characters|statblocks)/(.+)\\.json$');
 
 /** Whether `path` can hold the JSON of an asset that Atlas takes into its index. */
-export const isAdoptableJson = (path: string): boolean => !isReservedCollectionPath(path) && (MAP_JSON.test(path) || TYPED_JSON.test(path));
+export const isAdoptableJson = (path: string): boolean => !isReservedCollectionPath(path) && (mapJsonPattern().test(path) || typedJsonPattern().test(path));
 
 const stringOr = (value: unknown, fallback: string): string => (typeof value === 'string' && value.trim() ? value : fallback);
 const tagsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === 'string') : []);
@@ -139,12 +140,12 @@ export function adoptUnindexedFiles(
   for (const path of [...json.keys()].sort()) {
     const payload = json.get(path);
     if (owned.has(path) || !files.has(path) || !isRecord(payload) || !isAdoptableJson(path)) continue;
-    const mapMatch = MAP_JSON.exec(path);
+    const mapMatch = mapJsonPattern().exec(path);
     if (mapMatch) {
       adoption.adoptMapJson(path, mapMatch[1]!, payload);
       continue;
     }
-    const typedMatch = TYPED_JSON.exec(path);
+    const typedMatch = typedJsonPattern().exec(path);
     if (!typedMatch) continue;
     if (typedMatch[2] === 'scenes') adoption.adoptSceneJson(path, typedMatch[1]!, payload);
     else adoption.adoptTypedJson(path, typedMatch[1]!, typedMatch[2]!, payload);

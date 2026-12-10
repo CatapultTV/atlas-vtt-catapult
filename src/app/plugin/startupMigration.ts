@@ -1,11 +1,12 @@
 import { App } from 'obsidian';
 import { DataFileMigration } from '../utils/dataFileMigration';
 import { LIBRARY_FILE } from '../services/library/libraryPaths';
+import { ATLAS_VTT_DIR } from '../services/assetPaths';
 
 // `.atlas-data` is a dot folder, which the Vault API does not index, hence the adapter.
-const MIGRATION_FLAG_PATH = 'atlas-vtt/.atlas-data/migration-completed.json';
-const LEGACY_SETTINGS_PATH = 'atlas-vtt/settings.json';
-const MIGRATED_SETTINGS_PATH = 'atlas-vtt/.atlas-data/settings.json';
+const migrationFlagPath = (): string => `${ATLAS_VTT_DIR}/.atlas-data/migration-completed.json`;
+const legacySettingsPath = (): string => `${ATLAS_VTT_DIR}/settings.json`;
+const migratedSettingsPath = (): string => `${ATLAS_VTT_DIR}/.atlas-data/settings.json`;
 
 /**
  * A flag without migrated settings means an earlier migration was interrupted;
@@ -13,14 +14,14 @@ const MIGRATED_SETTINGS_PATH = 'atlas-vtt/.atlas-data/settings.json';
  */
 async function clearStaleMigrationFlag(app: App): Promise<void> {
   const { adapter } = app.vault;
-  if (!(await adapter.exists(MIGRATION_FLAG_PATH))) return;
+  if (!(await adapter.exists(migrationFlagPath()))) return;
 
-  const migratedSettingsExist = await adapter.exists(MIGRATED_SETTINGS_PATH);
-  const legacySettingsExist = await adapter.exists(LEGACY_SETTINGS_PATH);
+  const migratedSettingsExist = await adapter.exists(migratedSettingsPath());
+  const legacySettingsExist = await adapter.exists(legacySettingsPath());
   if (migratedSettingsExist || !legacySettingsExist) return;
 
   try {
-    await adapter.remove(MIGRATION_FLAG_PATH);
+    await adapter.remove(migrationFlagPath());
   } catch (error) {
     console.error('[Atlas] Failed to remove stale migration flag:', error);
   }

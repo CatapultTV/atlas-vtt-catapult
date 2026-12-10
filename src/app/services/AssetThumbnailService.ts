@@ -6,10 +6,11 @@ import { renderThumbnail, type ThumbnailSpec } from '../imageProcessing/imagePro
 import { fnv1a32 } from '../utils/hashing';
 import { derivedImageExtension } from './assetImageFiles';
 import { thumbnailFiles } from './thumbnailFiles';
+import { THUMBNAIL_DIR } from './assetPaths';
+export { THUMBNAIL_DIR };
 import { isVideoMapPath, videoMimeType } from '../pixi/mosaicCanvas/video/videoMapFiles';
 import { videoPosterBlob } from '../pixi/mosaicCanvas/video/videoPoster';
 
-export const THUMBNAIL_DIR = 'atlas-vtt/assets/thumbnails';
 /** Longer side of a thumbnail; asset cards are about half this size on a 2x display. */
 export const THUMBNAIL_SIZE = 256;
 export const THUMBNAIL_SPEC: ThumbnailSpec = { size: THUMBNAIL_SIZE, quality: 0.8 };

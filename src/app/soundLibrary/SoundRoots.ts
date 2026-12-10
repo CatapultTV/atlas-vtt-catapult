@@ -1,4 +1,5 @@
 import type { SoundKind } from '../sound/soundTypes';
+import { ATLAS_VTT_DIR, DEFAULT_ATLAS_VTT_DIR } from '../services/assetPaths';
 import type { SharedSoundRoot, SharedSoundRoots } from './soundRootsStore';
 import { isAtlasOwn } from './soundFiles';
 import { isWithin, movedRelative, relativeBelow } from './soundPaths';
@@ -16,8 +17,8 @@ export const isLinked = (root: SoundRootState): root is LinkedSoundRoot => root.
 
 /** The default folders of what is imported while nothing is linked. */
 export const DEFAULT_SOUND_FOLDERS: Readonly<Record<SoundKind, string>> = {
-  music: 'atlas-vtt/sounds/music',
-  ambience: 'atlas-vtt/sounds/ambience',
+  get music() { return `${ATLAS_VTT_DIR}/sounds/music`; },
+  get ambience() { return `${ATLAS_VTT_DIR}/sounds/ambience`; },
 };
 
 /** Where the two kinds of fact about a root are kept: the plugin's data, which sync carries, and this device's local storage. */
@@ -69,7 +70,17 @@ export class SoundRoots {
     if (local) return { kind, status: 'external', path: local };
     const shared: SharedSoundRoot | undefined = this.facts.shared()[kind];
     if (!shared) return { kind, status: 'unlinked' };
-    return shared.type === 'vault' ? { kind, status: 'vault', path: shared.path } : { kind, status: 'not-linked-here' };
+    if (shared.type === 'vault') {
+      const defaultPrefix = `${DEFAULT_ATLAS_VTT_DIR}/`;
+      const movedPath = ATLAS_VTT_DIR !== DEFAULT_ATLAS_VTT_DIR && shared.path.startsWith(defaultPrefix)
+        ? `${ATLAS_VTT_DIR}${shared.path.slice(DEFAULT_ATLAS_VTT_DIR.length)}`
+        : shared.path;
+      if (movedPath !== shared.path) {
+        this.facts.setShared({ ...this.facts.shared(), [kind]: { ...shared, path: movedPath } });
+      }
+      return { kind, status: 'vault', path: movedPath };
+    }
+    return { kind, status: 'not-linked-here' };
   }
 
   /** The GM's choice about originals: a vault root shares it with every device, a folder on disk keeps it on this one. Null before the GM chose. */
