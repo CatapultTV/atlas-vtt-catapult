@@ -238,7 +238,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       if (settled) return;
       if (candidates.length === 1) {
         const candidate = candidates[0]!;
-        if (await hasStorageData(candidate.root)) {
+        if (await hasSyncableStorageData(candidate.root)) {
           finish(candidate.root, true, false, false);
         } else {
           // A marker may sync in while the user is choosing to create/adopt a
@@ -275,7 +275,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       }
       if (markersAfterFolderCreation.length === 1) {
         const candidate = markersAfterFolderCreation[0]!;
-        const hasData = await hasStorageData(candidate.root);
+        const hasData = await hasSyncableStorageData(candidate.root);
         if (settled) return;
         if (hasData) {
           finish(candidate.root, true, false, false);
@@ -311,7 +311,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
         ambiguousStorage = false;
         if (candidates.length === 1) {
           const candidate = candidates[0]!;
-          if (await hasStorageData(candidate.root)) {
+          if (await hasSyncableStorageData(candidate.root)) {
             finish(candidate.root, true, false, false);
             return;
           }
@@ -466,10 +466,10 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
   if (await app.vault.adapter.exists(markerPath)) {
     const marker = await readMarker(markerPath);
     if (!marker) throw new Error('Atlas storage marker is unreadable');
-    if (!(await hasStorageData(rootPath)) && !allowIncompleteMarkedStorage) {
-      throw new Error('Atlas storage marker arrived before its library data');
+    if (!(await hasSyncableStorageData(rootPath)) && !allowIncompleteMarkedStorage) {
+      throw new Error('Atlas storage marker arrived before its syncable library data');
     }
-    const hasData = await hasStorageData(rootPath);
+    const hasData = await hasSyncableStorageData(rootPath);
     markerPending = false;
     if (hasData) allowIncompleteMarkedStorage = false;
     return;
@@ -489,7 +489,11 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
   }
   if (candidates.length === 1) {
     const candidate = candidates[0]!;
-    if (!(await hasStorageData(candidate.root))) {
+    if (markerPending && candidate.root !== rootPath) {
+      showStorageWarning(t('storage.setupChanged'));
+      throw new Error('A different Atlas storage folder appeared during setup; restart Atlas to use it');
+    }
+    if (!(await hasSyncableStorageData(candidate.root))) {
       throw new Error('Another Atlas storage marker has arrived; waiting for its library data');
     }
     setRootPath(candidate.root);
@@ -523,11 +527,18 @@ export async function refreshAtlasStorageLocation(forceScan = false): Promise<bo
       showStorageWarning(t('storage.invalidMarker', { path: currentMarkerPath }));
       return false;
     }
-    const hasData = await hasStorageData(rootPath);
-    if (markerPending || allowIncompleteMarkedStorage || hasData) {
-      if (hasData) allowIncompleteMarkedStorage = false;
+    const hasData = await hasSyncableStorageData(rootPath);
+    if (allowIncompleteMarkedStorage || hasData) {
+      if (hasData) {
+        markerPending = false;
+        allowIncompleteMarkedStorage = false;
+      }
       clearStorageWarning();
       return true;
+    }
+    if (markerPending) {
+      showStorageWarning(t('storage.markerWaiting'));
+      return false;
     }
     return false;
   }
