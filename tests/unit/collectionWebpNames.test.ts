@@ -6,7 +6,7 @@ import { AssetService } from '../../src/app/services/AssetService';
 import { zipPathFor } from '../../src/app/services/collectionBundle/bundleFormat';
 import type { CoverChoice } from '../../src/app/services/collectionBundle/collectionCover';
 import { exportCollectionBundle, prepareCollectionExport, type ExportChoice, type ExportedBundle } from '../../src/app/services/collectionBundle/collectionExport';
-import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
 
 // The encoders need a canvas, which Node lacks; `tests/gpu/webpNamedImages.gpu.test.ts` runs the real ones.
@@ -41,6 +41,7 @@ interface Bench {
 /** A collection with one token, whose thumbnail and cover hold `stored`. */
 async function bench(stored: { cover?: Uint8Array; thumbnail?: Uint8Array }): Promise<Bench> {
   const vault = createInMemoryApp();
+  await initializeInMemoryAtlasStorage(vault);
   const binaries = new Map<string, Uint8Array>();
   const written: string[] = [];
   (vault.app.vault as { readBinary: unknown }).readBinary = async (file: TFile): Promise<ArrayBuffer> =>

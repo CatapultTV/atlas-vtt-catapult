@@ -4,7 +4,7 @@ import { SceneSnapshotService, nextSnapshotName } from '../../src/app/snapshots/
 import { createSnapshot, isSceneSnapshot, restoreSnapshot } from '../../src/app/snapshots/sceneSnapshotFormat';
 import { legacySnapshotFolderFor, sceneSnapshotFolder, snapshotOwnerOf } from '../../src/app/snapshots/snapshotPaths';
 import { snapshotFolderForMap } from '../../src/app/snapshots/sceneSnapshotFolders';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../mocks/inMemoryVault';
 import { isHiddenVaultPath } from '../../src/app/utils/hiddenVaultFiles';
 import { AssetService } from '../../src/app/services/AssetService';
 import { FileReferenceService } from '../../src/app/services/FileReferenceService';
@@ -224,6 +224,7 @@ describe('snapshots of a scene record', () => {
 
   async function sceneVault(): Promise<{ vault: InMemoryApp; assets: AssetService; snapshots: SceneSnapshotService; folder: string; sceneId: string }> {
     const { vault, snapshots } = await seed();
+    await initializeInMemoryAtlasStorage(vault);
     AssetService.resetInstance();
     const assets = AssetService.getInstance(vault.app);
     await assets.initialize();

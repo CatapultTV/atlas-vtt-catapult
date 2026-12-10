@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
 import { migrateLegacySnapshots, SNAPSHOT_MIGRATION_KEY } from '../../src/app/snapshots/legacySnapshotMigration';
 import { sceneSnapshotFolder } from '../../src/app/snapshots/snapshotPaths';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const MAP_PATH = 'atlas-vtt/collections/c/scenes/Cave.atlasmap';
 const LEGACY = 'atlas-vtt/collections/c/scenes/.snapshots/Cave';
@@ -13,6 +13,7 @@ interface Setup { vault: InMemoryApp; assets: AssetService; folder: string }
 /** A vault whose scene `Cave` has two snapshot files in the hidden folder earlier versions used. */
 async function legacyVault(extra: Record<string, string> = {}): Promise<Setup> {
   const vault = createInMemoryApp({ files: { [MAP_PATH]: MAP, ...extra } });
+  await initializeInMemoryAtlasStorage(vault);
   for (const [name, content] of [['s1.json', '{"id":"s1"}'], ['s1.jpg', 'JPG']]) {
     await vault.app.vault.adapter.write(`${LEGACY}/${name}`, content);
   }

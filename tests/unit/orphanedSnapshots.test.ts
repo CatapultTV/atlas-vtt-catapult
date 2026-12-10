@@ -7,7 +7,7 @@ import { snapshotsOfMap } from '../../src/app/links/atlasLinkAssets';
 import { adoptOrphanedSnapshots } from '../../src/app/snapshots/orphanedSnapshots';
 import { sceneSnapshotFolder } from '../../src/app/snapshots/snapshotPaths';
 import { recoveredId } from '../../src/app/services/vault-sync/recoveredIds';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('obsidian', async (importOriginal) => ({
   ...await importOriginal<typeof import('obsidian')>(),
@@ -38,6 +38,7 @@ function vaultWithOrphan(files: Record<string, string> = {}): InMemoryApp {
 }
 
 async function rebuiltScenes(vault: InMemoryApp): Promise<SceneAsset[]> {
+  await initializeInMemoryAtlasStorage(vault);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();

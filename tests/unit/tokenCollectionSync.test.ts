@@ -6,13 +6,14 @@ import { TokenCollectionSync } from '../../src/app/plugin/TokenCollectionSync';
 import { AssetService } from '../../src/app/services/AssetService';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { CollectionSettings } from '../../src/app/types/collectionSettingsTypes';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage } from '../mocks/inMemoryVault';
 import { memoryCampaigns } from '../mocks/memoryCampaigns';
 import { HP, STRESS } from '../mocks/resourceFixtures';
 
-function setup() {
-  AssetService.resetInstance();
+async function setup() {
   const vault = createInMemoryApp({ files: { 'goblin.png': 'image' } });
+  await initializeInMemoryAtlasStorage(vault);
+  AssetService.resetInstance();
   const { app } = vault;
   const assets = AssetService.getInstance(app);
   let resolveReady: () => void = () => {};

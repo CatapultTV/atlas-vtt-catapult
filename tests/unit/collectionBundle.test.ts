@@ -14,7 +14,7 @@ import { readInstallRecord } from '../../src/app/services/collectionBundle/insta
 import { noteTree } from '../../src/app/services/collectionBundle/noteTree';
 import { createSnapshot } from '../../src/app/snapshots/sceneSnapshotFormat';
 import { sceneSnapshotFolder } from '../../src/app/snapshots/snapshotPaths';
-import { createInMemoryApp, parseFrontmatter, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, parseFrontmatter, type InMemoryApp } from '../mocks/inMemoryVault';
 
 // Covers are drawn on a canvas, which Node lacks.
 vi.mock('../../src/app/imageProcessing/imageProcessing', () => ({
@@ -64,6 +64,7 @@ interface Vault { vault: InMemoryApp; assets: AssetService }
 
 async function emptyVault(files: Record<string, string> = {}): Promise<Vault> {
   const vault = createInMemoryApp({ files });
+  await initializeInMemoryAtlasStorage(vault);
   stubFileReads(vault);
   const assets = service(vault);
   await assets.initialize();
