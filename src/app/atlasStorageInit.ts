@@ -165,6 +165,12 @@ export function isAtlasStorageInitialized(): boolean {
   return initialized;
 }
 
+/** Waits until startup has resolved the Atlas storage location. */
+export async function waitForAtlasStorage(): Promise<void> {
+  if (initialization) await initialization;
+  if (!initialized) throw new Error('Atlas storage location has not been resolved');
+}
+
 /** Paths that identify Atlas library data and should trigger a discovery refresh when synced. */
 export function isAtlasStorageDataPath(path: string): boolean {
   const name = path.split('/').pop();
