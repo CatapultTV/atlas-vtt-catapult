@@ -350,7 +350,7 @@ export async function initializeInMemoryAtlasStorage(vault: InMemoryApp): Promis
       assets: {},
       version: 2,
     };
-    await vault.app.vault.adapter.write(`${root}/assets-metadata.json`, JSON.stringify(emptyMetadata));
+    await vault.app.vault.adapter.write(`${root}/.atlas-data/assets-metadata.json`, JSON.stringify(emptyMetadata));
   }
 
   const { initializeAtlasStorage } = await import('../../src/app/atlasStorageInit');
