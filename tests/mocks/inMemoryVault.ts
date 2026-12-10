@@ -311,21 +311,23 @@ export function interceptWrites(target: object, method: string, before: (path: s
  */
 export async function initializeInMemoryAtlasStorage(vault: InMemoryApp): Promise<boolean> {
   const markerName = 'atlas-vtt-storage.json';
-  const markerExists = [...vault.files.keys()].some((path) => path.split('/').pop() === markerName);
+  const existingMarkerPath = [...vault.files.keys()].find((path) => path.split('/').pop() === markerName);
   const dataPath = [...vault.files.keys()].find((path) =>
     path.endsWith('/library.json') ||
     path.endsWith('/assets-metadata.json') ||
     path.endsWith('/.atlas-data/assets-metadata.json'),
   );
-  const root = dataPath
-    ? dataPath.endsWith('/.atlas-data/assets-metadata.json')
-      ? dataPath.slice(0, -'/.atlas-data/assets-metadata.json'.length)
-      : dataPath.slice(0, dataPath.lastIndexOf('/'))
-    : 'atlas-vtt';
+  const root = existingMarkerPath
+    ? existingMarkerPath.slice(0, -(markerName.length + 1))
+    : dataPath
+      ? dataPath.endsWith('/.atlas-data/assets-metadata.json')
+        ? dataPath.slice(0, -'/.atlas-data/assets-metadata.json'.length)
+        : dataPath.slice(0, dataPath.lastIndexOf('/'))
+      : 'atlas-vtt';
 
   // Test fixtures stand for a vault whose storage has already been accepted.
   // Seeding the marker avoids invoking UI notices in tests without a DOM.
-  if (!markerExists) {
+  if (!existingMarkerPath) {
     await vault.app.vault.adapter.write(
       `${root}/${markerName}`,
       JSON.stringify({ format: 'atlas-vtt-storage', version: 1 }),
