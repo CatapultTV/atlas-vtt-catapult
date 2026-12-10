@@ -85,13 +85,8 @@ async function hasStorageData(root: string): Promise<boolean> {
     `${root}/.atlas-data/assets-metadata.json`,
   ];
   for (const path of paths) {
-    if (!(await app.vault.adapter.exists(path))) continue;
-    try {
-      const parsed: unknown = JSON.parse(await app.vault.adapter.read(path));
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) return true;
-    } catch {
-      // A sync may have created the file before its contents have arrived.
-    }
+    const stat = await app.vault.adapter.stat(path);
+    if (stat?.type === 'file' && stat.size > 0) return true;
   }
   return false;
 }
@@ -457,6 +452,8 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
  */
 export async function refreshAtlasStorageLocation(forceScan = false): Promise<boolean> {
   if (!app) return false;
+  // Block writes while a marker event is being checked for a second copy.
+  if (forceScan) ambiguousStorage = true;
 
   const currentMarkerPath = markerPathFor(rootPath);
   if (!forceScan && !ambiguousStorage && await app.vault.adapter.exists(currentMarkerPath)) {
