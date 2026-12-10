@@ -129,6 +129,7 @@ import { deviceFiles } from './deviceFiles';
 import { tabletDiag } from './tabletDiag';
 import { fog } from './fog';
 import { selection } from './selection';
+import { storage } from './storage';
 
 /** English, the source language: every key exists here, and other languages translate a subset of it. */
 export const en = {
@@ -264,6 +265,7 @@ export const en = {
   ...armariumMusic,
   ...account,
   ...selection,
+  ...storage,
   ...itemBundle,
   ...itemReview,
 } as const;

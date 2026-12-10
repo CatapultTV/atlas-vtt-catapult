@@ -30,7 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
-import { ensureAtlasStorageMarker, refreshAtlasStorageLocation, waitForAtlasStorage } from '../atlasStorageInit';
+import { ensureAtlasStorageMarker, getAtlasStorageRoot, refreshAtlasStorageLocation, waitForAtlasStorage } from '../atlasStorageInit';
 
 export interface BaseAsset {
   id: string;
@@ -298,10 +298,11 @@ export class AssetService {
     await waitForAtlasStorage();
     if (!(await refreshAtlasStorageLocation())) throw new Error('Atlas storage folder is missing; refusing to create a replacement library');
     await this.ensureDirectory(ATLAS_VTT_DIR);
-    await ensureAtlasStorageMarker();
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
     await this.loadMetadata();
+    // Write the marker last: a synced marker must not arrive ahead of the library it identifies.
+    await ensureAtlasStorageMarker();
     await this.reconcileOnceVaultIsListed();
   }
 
@@ -567,16 +568,24 @@ export class AssetService {
       if (!this.metadata) return;
       const snapshot = snapshotIndex(this.metadata);
       let failure: Error | null = null;
-      const storageExists = await this.app.vault.adapter.exists(ATLAS_VTT_DIR);
-      if (!storageExists && persistFiles) failure = new Error('Atlas storage folder is missing; changes were not saved');
+      const storageReady = await refreshAtlasStorageLocation();
+      const storageRoot = getAtlasStorageRoot();
+      if (!storageReady && persistFiles) failure = new Error('Atlas storage marker is missing; changes were not saved');
       try {
-        if (persistFiles && storageExists) await this.library.persist(snapshot);
+        if (persistFiles && storageReady) await this.library.persist(snapshot);
       } catch (error) {
         failure = error instanceof Error ? error : new Error(String(error));
       }
-      // Never recreate a missing root while a move or external sync is still being resolved.
-      if (storageExists) {
+
+      // Revalidate after persisting library files: a move during the write must not
+      // leave the device-local index pointing at the old folder.
+      const stillAtSameRoot = storageReady &&
+        await refreshAtlasStorageLocation() &&
+        getAtlasStorageRoot() === storageRoot;
+      if (stillAtSameRoot) {
         await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(this.library.bookkeeping)));
+      } else if (persistFiles) {
+        failure ??= new Error('Atlas storage moved while changes were being saved; please retry');
       }
       if (failure) throw failure;
     });

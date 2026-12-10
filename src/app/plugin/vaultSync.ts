@@ -155,10 +155,10 @@ export function registerVaultSync(plugin: Plugin): void {
     plugin.registerEvent(
       app.vault.on('create', (file) => {
         if (
-        file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
-        isAtlasStorageMarkerPath(file.path) ||
-        isScenePath(file.path)
-      ) scheduleCheck();
+          file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
+          isAtlasStorageMarkerPath(file.path) ||
+          isScenePath(file.path)
+        ) scheduleCheck();
       })
     );
   });

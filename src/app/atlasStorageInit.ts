@@ -3,7 +3,8 @@ import { DEFAULT_ATLAS_VTT_DIR, setAtlasStorageRoot } from './services/assetPath
 import { setLibraryStorageRoot } from './services/library/libraryPaths';
 import { setSoundStorageRoot } from './soundLibrary/soundFiles';
 import { setTemplateStorageRoot } from './statblocks/library/templatePaths';
-import { showNotice } from './ui/notice';
+import { showNotice, showNoticeWithAction } from './ui/notice';
+import { t } from './i18n';
 
 /** A visible marker travels with the library and is included by vault sync tools. */
 const STORAGE_MARKER = 'atlas-vtt-storage.json';
@@ -20,10 +21,16 @@ interface StorageCandidate {
 let app: App | null = null;
 let rootPath = DEFAULT_ATLAS_VTT_DIR;
 let initialized = false;
-let initialization: Promise<void> | null = null;
+let initialization: Promise<boolean> | null = null;
+let existingInstallation = false;
+let markerPending = false;
+let allowIncompleteMarkedStorage = false;
 let warningShown = false;
-// Only a genuinely new installation may create the default folder before its marker exists.
-let mayCreateInitialStorage = false;
+let storageNotice: ReturnType<typeof showNoticeWithAction> | null = null;
+let pendingStorageChoice: (() => Promise<void>) | null = null;
+let pendingChoiceReady: Promise<void> | null = null;
+let signalChoiceReady: (() => void) | null = null;
+let cancelPendingInitialization: (() => void) | null = null;
 
 function validRootPath(path: string): boolean {
   const parts = path.replace(/\\/g, '/').split('/');
@@ -37,6 +44,10 @@ function setRootPath(path: string): void {
   setLibraryStorageRoot(path);
   setSoundStorageRoot(path);
   setTemplateStorageRoot(path);
+}
+
+function markerPathFor(root: string): string {
+  return `${root}/${STORAGE_MARKER}`;
 }
 
 async function readMarker(path: string): Promise<StorageMarker | null> {
@@ -57,37 +68,46 @@ async function readMarker(path: string): Promise<StorageMarker | null> {
   return null;
 }
 
+/**
+ * The visible marker is only one part of a usable installation. Requiring a
+ * library file prevents a marker synced ahead of its data from starting an
+ * empty library on this device. The hidden cache is accepted for local legacy
+ * installations; it is deliberately not required on another synced device.
+ */
+async function hasStorageData(root: string): Promise<boolean> {
+  if (!app) return false;
+  const paths = [
+    `${root}/library.json`,
+    `${root}/assets-metadata.json`,
+    `${root}/.atlas-data/assets-metadata.json`,
+  ];
+  for (const path of paths) {
+    if (await app.vault.adapter.exists(path)) return true;
+  }
+  return false;
+}
+
+/**
+ * Obsidian's Vault API omits dot folders. That is intentional here: Atlas
+ * storage must be in a visible folder, so walking every adapter directory to
+ * find a marker that would be rejected anyway only slows large vaults down.
+ */
 async function findStorageCandidates(): Promise<StorageCandidate[]> {
   if (!app) return [];
-  const visibleMarkers = app.vault.getFiles()
+  const markerPaths = app.vault.getFiles()
     .filter((file) => file.name === STORAGE_MARKER)
     .map((file) => file.path);
-  const markerPaths = [...visibleMarkers];
-
-  // The Vault API omits dot folders. Only when it found no visible marker do
-  // we walk the adapter listing to recognise a library moved into one.
-  if (markerPaths.length === 0) {
-    const visited = new Set<string>();
-    const visit = async (folder: string): Promise<void> => {
-      if (visited.has(folder)) return;
-      visited.add(folder);
-      const listing = await app!.vault.adapter.list(folder);
-      markerPaths.push(...listing.files.filter((path) => path === STORAGE_MARKER || path.endsWith(`/${STORAGE_MARKER}`)));
-      for (const child of listing.folders) await visit(child);
-    };
-    await visit('');
-  }
 
   const candidates: StorageCandidate[] = [];
   for (const path of markerPaths) {
     const root = path.slice(0, -(STORAGE_MARKER.length + 1));
     const marker = await readMarker(path);
     if (!marker) {
-      showStorageWarning(`Atlas found an unreadable storage marker at ${path}. Its files have been left untouched.`);
+      showStorageWarning(t('storage.invalidMarker', { path }));
       throw new Error(`Unreadable Atlas storage marker: ${path}`);
     }
     if (!validRootPath(root)) {
-      showStorageWarning('Atlas storage must be inside a visible folder in your vault, not inside a hidden folder. Its contents have been left untouched.');
+      showStorageWarning(t('storage.hiddenFolder'));
       throw new Error('Atlas storage is inside a hidden folder');
     }
     candidates.push({ root });
@@ -95,48 +115,219 @@ async function findStorageCandidates(): Promise<StorageCandidate[]> {
   return candidates;
 }
 
+function hideStorageChoice(): void {
+  storageNotice?.hide();
+  storageNotice = null;
+  pendingStorageChoice = null;
+}
+
 function showStorageWarning(message: string): void {
+  hideStorageChoice();
   if (warningShown) return;
   warningShown = true;
   showNotice(message, 0);
 }
 
+function showStorageChoice(message: string, actionLabel: string, action: () => Promise<void>): void {
+  const key = `${message}\n${actionLabel}`;
+  if (storageNotice && storageNotice.containerEl?.dataset.atlasStorageChoice === key) return;
+  hideStorageChoice();
+  pendingStorageChoice = action;
+  signalChoiceReady?.();
+  storageNotice = showNoticeWithAction(message, actionLabel, () => {
+    const selected = pendingStorageChoice;
+    hideStorageChoice();
+    if (selected) {
+      void selected().catch((error: unknown) => {
+        console.error('[Atlas] Choosing the storage folder failed:', error);
+        showStorageWarning(t('storage.selectionFailed'));
+      });
+    }
+  }, 0);
+  const container = storageNotice.containerEl as HTMLElement | undefined;
+  if (container) container.dataset.atlasStorageChoice = key;
+}
+
+function waitForStorageSelection(appInstance: App): Promise<boolean> {
+  return new Promise<boolean>((resolve, reject) => {
+    let settled = false;
+    let scanning = false;
+    let scanAgain = false;
+    let createRef: ReturnType<typeof appInstance.vault.on> | null = null;
+    let modifyRef: ReturnType<typeof appInstance.vault.on> | null = null;
+    let deleteRef: ReturnType<typeof appInstance.vault.on> | null = null;
+    let renameRef: ReturnType<typeof appInstance.vault.on> | null = null;
+
+    pendingChoiceReady = new Promise<void>((ready) => { signalChoiceReady = ready; });
+
+    const cleanup = (): void => {
+      if (createRef) appInstance.vault.offref(createRef);
+      if (modifyRef) appInstance.vault.offref(modifyRef);
+      if (deleteRef) appInstance.vault.offref(deleteRef);
+      if (renameRef) appInstance.vault.offref(renameRef);
+      createRef = null;
+      modifyRef = null;
+      deleteRef = null;
+      renameRef = null;
+      cancelPendingInitialization = null;
+      signalChoiceReady?.();
+      signalChoiceReady = null;
+      pendingChoiceReady = null;
+      hideStorageChoice();
+    };
+
+    const finish = (
+      root: string,
+      wasExisting: boolean,
+      pendingMarker: boolean,
+      allowIncompleteMarker: boolean,
+    ): void => {
+      if (settled) return;
+      settled = true;
+      setRootPath(root);
+      existingInstallation = wasExisting;
+      markerPending = pendingMarker;
+      allowIncompleteMarkedStorage = allowIncompleteMarker;
+      initialized = true;
+      cleanup();
+      resolve(wasExisting);
+    };
+
+    const cancel = (): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(false);
+    };
+    cancelPendingInitialization = cancel;
+
+    const chooseMarker = async (candidateRoot: string): Promise<void> => {
+      const candidates = await findStorageCandidates();
+      if (candidates.length !== 1 || candidates[0]?.root !== candidateRoot) {
+        await scan();
+        return;
+      }
+      finish(candidateRoot, true, false, true);
+    };
+
+    const chooseDefault = async (): Promise<void> => {
+      const candidates = await findStorageCandidates();
+      if (candidates.length === 1) {
+        const candidate = candidates[0]!;
+        const hasData = await hasStorageData(candidate.root);
+        finish(candidate.root, true, false, !hasData);
+        return;
+      }
+      if (candidates.length > 1) {
+        showStorageWarning(t('storage.multipleMarkers'));
+        return;
+      }
+
+      const existed = await appInstance.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
+      if (!existed) {
+        try {
+          await appInstance.vault.createFolder(DEFAULT_ATLAS_VTT_DIR);
+        } catch (error: unknown) {
+          if (!(await appInstance.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR))) throw error;
+        }
+      }
+      const wasExisting = existed && await hasStorageData(DEFAULT_ATLAS_VTT_DIR);
+      finish(DEFAULT_ATLAS_VTT_DIR, wasExisting, true, false);
+    };
+
+    const scan = async (): Promise<void> => {
+      if (settled) return;
+      if (scanning) {
+        scanAgain = true;
+        return;
+      }
+      scanning = true;
+      try {
+        const candidates = await findStorageCandidates();
+        if (candidates.length > 1) {
+          showStorageWarning(t('storage.multipleMarkers'));
+          return;
+        }
+        if (candidates.length === 1) {
+          const candidate = candidates[0]!;
+          if (await hasStorageData(candidate.root)) {
+            finish(candidate.root, true, false, false);
+            return;
+          }
+          showStorageChoice(
+            t('storage.markerWaiting'),
+            t('storage.useMarker'),
+            () => chooseMarker(candidate.root),
+          );
+          return;
+        }
+
+        const legacyFolderExists = await appInstance.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
+        showStorageChoice(
+          legacyFolderExists ? t('storage.legacyPrompt') : t('storage.newPrompt'),
+          legacyFolderExists ? t('storage.useExisting') : t('storage.createNew'),
+          chooseDefault,
+        );
+      } catch (error: unknown) {
+        console.error('[Atlas] Resolving the storage marker failed:', error);
+        showStorageWarning(t('storage.invalidMarkerGeneric'));
+      } finally {
+        scanning = false;
+        if (scanAgain && !settled) {
+          scanAgain = false;
+          void scan();
+        }
+      }
+    };
+
+    const isRelevant = (file: { path: string; name: string }): boolean =>
+      file.name === STORAGE_MARKER ||
+      file.name === 'library.json' ||
+      file.name === 'assets-metadata.json' ||
+      file.path === DEFAULT_ATLAS_VTT_DIR ||
+      file.path.startsWith(`${DEFAULT_ATLAS_VTT_DIR}/`);
+
+    const changed = (file: { path: string; name: string }): void => {
+      if (isRelevant(file)) void scan();
+    };
+
+    createRef = appInstance.vault.on('create', changed);
+    modifyRef = appInstance.vault.on('modify', changed);
+    deleteRef = appInstance.vault.on('delete', changed);
+    renameRef = appInstance.vault.on('rename', (file) => changed(file));
+
+    void scan();
+  });
+}
+
 /**
- * Resolves the installation from its visible marker. Multiple marked folders
- * are treated as ambiguous rather than choosing one and risking the wrong library.
+ * Resolves Atlas storage from its visible marker. A marker is trusted
+ * automatically only after at least one library data file has arrived. If
+ * this is a fresh vault or an old unmarked installation, the user chooses
+ * whether to create or adopt the default folder.
  */
-export function initializeAtlasStorage(appInstance: App): Promise<void> {
+export function initializeAtlasStorage(appInstance: App): Promise<boolean> {
   if (initialized && app === appInstance) {
     return refreshAtlasStorageLocation().then((found) => {
       if (!found) throw new Error('Atlas storage folder is missing');
+      return existingInstallation;
     });
   }
   if (initialization && app === appInstance) return initialization;
-  mayCreateInitialStorage = false;
+
+  if (app && app !== appInstance) cancelAtlasStorageInitialization();
   app = appInstance;
+  initialized = false;
+  markerPending = false;
+  allowIncompleteMarkedStorage = false;
+  existingInstallation = false;
+  warningShown = false;
 
   initialization = (async () => {
-    if (!app!.workspace.layoutReady) {
-      await new Promise<void>((resolve) => app!.workspace.onLayoutReady(resolve));
+    if (!appInstance.workspace.layoutReady) {
+      await new Promise<void>((ready) => appInstance.workspace.onLayoutReady(ready));
     }
-
-    const candidates = await findStorageCandidates();
-    const selected = candidates.length === 1 ? candidates[0] : undefined;
-    if (candidates.length > 1) {
-      showStorageWarning('Atlas found more than one storage marker and cannot tell which folder contains your library. No new library has been created.');
-      throw new Error('Multiple Atlas storage folders were found');
-    }
-
-    if (selected) {
-      setRootPath(selected.root);
-    } else {
-      const defaultExists = await app!.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
-      setRootPath(DEFAULT_ATLAS_VTT_DIR);
-      if (defaultExists) await ensureAtlasStorageMarker();
-      else mayCreateInitialStorage = true;
-    }
-
-    initialized = true;
+    return waitForStorageSelection(appInstance);
   })().catch((error: unknown) => {
     initialization = null;
     throw error;
@@ -144,7 +335,7 @@ export function initializeAtlasStorage(appInstance: App): Promise<void> {
   return initialization;
 }
 
-/** Waits for the startup resolver, including its vault-ready scan. */
+/** Waits for the startup resolver, including a marker that may still be syncing into the vault. */
 export async function waitForAtlasStorage(): Promise<void> {
   if (initialization) await initialization;
   if (!initialized) throw new Error('Atlas storage location has not been resolved');
@@ -160,50 +351,81 @@ export function isAtlasStorageInitialized(): boolean {
   return initialized;
 }
 
-/** Writes a marker for a new installation or an existing pre-marker installation. */
-export async function ensureAtlasStorageMarker(): Promise<void> {
-  if (!app) throw new Error('Atlas storage has not been initialized');
-  const markerPath = `${rootPath}/${STORAGE_MARKER}`;
-  if (await app.vault.adapter.exists(markerPath)) {
-    const marker = await readMarker(markerPath);
-    if (!marker) throw new Error('Atlas storage marker is unreadable');
-    mayCreateInitialStorage = false;
-    return;
-  }
-
-  const marker: StorageMarker = { format: 'atlas-vtt-storage', version: 1 };
-  await app.vault.create(markerPath, JSON.stringify(marker, null, 2));
-  mayCreateInitialStorage = false;
-  setRootPath(rootPath);
+/** Whether a path names the marker that identifies Atlas storage. */
+export function isAtlasStorageMarkerPath(path: string): boolean {
+  return path.split('/').pop() === STORAGE_MARKER;
 }
 
 /**
- * An external file-manager move is delivered as deletes and creates rather than
- * a rename event. Recover only when the current root has actually disappeared.
+ * Completes the explicit first-run choice. It is used by the persistent notice:
+ * adopting an old unmarked folder and creating a new folder are both deliberate
+ * actions, never inferred from a temporarily empty vault.
+ */
+export async function createDefaultAtlasStorage(): Promise<void> {
+  if (!pendingStorageChoice) {
+    if (pendingChoiceReady) await pendingChoiceReady;
+  }
+  if (!pendingStorageChoice) throw new Error('Atlas is not waiting for a default storage choice');
+  await pendingStorageChoice();
+}
+
+/** Writes the marker only after the initial library has been loaded and saved. */
+export async function ensureAtlasStorageMarker(): Promise<void> {
+  if (!app) throw new Error('Atlas storage has not been initialized');
+
+  const markerPath = markerPathFor(rootPath);
+  if (await app.vault.adapter.exists(markerPath)) {
+    const marker = await readMarker(markerPath);
+    if (!marker) throw new Error('Atlas storage marker is unreadable');
+    markerPending = false;
+    allowIncompleteMarkedStorage = false;
+    return;
+  }
+
+  if (!markerPending || !(await app.vault.adapter.exists(rootPath))) {
+    throw new Error('Atlas storage marker is missing; refusing to create a replacement library');
+  }
+
+  await app.vault.create(markerPath, JSON.stringify({ format: 'atlas-vtt-storage', version: 1 } satisfies StorageMarker, null, 2));
+  markerPending = false;
+  allowIncompleteMarkedStorage = false;
+}
+
+/**
+ * Revalidates the marker before storage reads or writes. If the old folder
+ * still exists after an external move, a marker elsewhere takes precedence.
  */
 export async function refreshAtlasStorageLocation(): Promise<boolean> {
   if (!app) return false;
-  if (await app.vault.adapter.exists(rootPath)) return true;
 
-  const candidates = await findStorageCandidates();
-  if (candidates.length === 1) {
-    setRootPath(candidates[0].root);
-    mayCreateInitialStorage = false;
-    return true;
-  }
-  if (candidates.length === 0 && mayCreateInitialStorage && rootPath === DEFAULT_ATLAS_VTT_DIR) return true;
-  if (candidates.length > 1) {
-    showStorageWarning('Atlas found more than one storage marker and cannot tell which folder contains your library. Its files have been left untouched.');
+  let candidates: StorageCandidate[];
+  try {
+    candidates = await findStorageCandidates();
+  } catch {
     return false;
   }
 
-  showStorageWarning('Atlas cannot currently find its storage folder. Its library has not been reset or recreated.');
-  return false;
-}
+  if (candidates.length > 1) {
+    showStorageWarning(t('storage.multipleMarkers'));
+    return false;
+  }
 
-/** Whether this path names the marker that identifies Atlas storage. */
-export function isAtlasStorageMarkerPath(path: string): boolean {
-  return path.split('/').pop() === STORAGE_MARKER;
+  if (candidates.length === 1) {
+    const candidate = candidates[0]!;
+    const hasData = await hasStorageData(candidate.root);
+    if (hasData || (allowIncompleteMarkedStorage && candidate.root === rootPath) || (markerPending && candidate.root === rootPath)) {
+      setRootPath(candidate.root);
+      markerPending = false;
+      if (hasData) allowIncompleteMarkedStorage = false;
+      return true;
+    }
+    return false;
+  }
+
+  if (markerPending && await app.vault.adapter.exists(rootPath)) return true;
+
+  showStorageWarning(t('storage.missing'));
+  return false;
 }
 
 /** Updates the root when Obsidian renames the Atlas folder or one of its parents. */
@@ -211,10 +433,14 @@ export function followAtlasStorageRename(oldPath: string, newPath: string): bool
   if (rootPath !== oldPath && !rootPath.startsWith(`${oldPath}/`)) return false;
   const nextRoot = `${newPath}${rootPath.slice(oldPath.length)}`;
   if (!validRootPath(nextRoot)) {
-    showStorageWarning('Atlas storage cannot be moved inside a hidden folder. Move it to a visible folder in your vault; its contents have been left untouched.');
+    showStorageWarning(t('storage.hiddenFolder'));
     return false;
   }
   setRootPath(nextRoot);
-  mayCreateInitialStorage = false;
   return true;
+}
+
+/** Cancels a startup prompt and its vault listeners when Atlas unloads. */
+export function cancelAtlasStorageInitialization(): void {
+  cancelPendingInitialization?.();
 }

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TFile } from 'obsidian';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const DEFAULT_ROOT = 'atlas-vtt';
-const MARKER_PATH = `${DEFAULT_ROOT}/atlas-vtt-storage.json`;
 const MARKER = JSON.stringify({ format: 'atlas-vtt-storage', version: 1 });
 
 async function loadStorage() {
@@ -16,38 +16,113 @@ afterEach(() => {
 });
 
 describe('Atlas storage location recovery', () => {
-  it('only permits creating the default folder for a genuinely new installation', async () => {
+  it('does not create a library automatically in a vault with no marker', async () => {
     const vault = createInMemoryApp();
     vault.folders.delete(DEFAULT_ROOT);
     const storage = await loadStorage();
 
-    await storage.initializeAtlasStorage(vault.app);
-    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
-    expect(await vault.app.vault.adapter.exists(DEFAULT_ROOT)).toBe(false);
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve();
+    await Promise.resolve();
 
-    await vault.app.vault.adapter.mkdir(DEFAULT_ROOT);
+    expect(await vault.app.vault.adapter.exists(DEFAULT_ROOT)).toBe(false);
+    expect(vault.app.vault.adapter.list).not.toHaveBeenCalled();
+
+    await storage.createDefaultAtlasStorage();
+    expect(await initialization).toBe(false);
+    expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
+    expect(await vault.app.vault.adapter.exists(`${DEFAULT_ROOT}/atlas-vtt-storage.json`)).toBe(false);
+
+    await vault.app.vault.adapter.write(`${DEFAULT_ROOT}/library.json`, '{}');
     await storage.ensureAtlasStorageMarker();
-    expect(vault.files.get(MARKER_PATH)).toBeDefined();
-
-    await vault.app.vault.adapter.rmdir(DEFAULT_ROOT, true);
-    expect(await storage.refreshAtlasStorageLocation()).toBe(false);
-    expect(await vault.app.vault.adapter.exists(DEFAULT_ROOT)).toBe(false);
+    expect(JSON.parse(vault.files.get(`${DEFAULT_ROOT}/atlas-vtt-storage.json`) ?? '{}')).toEqual({
+      format: 'atlas-vtt-storage',
+      version: 1,
+    });
   });
 
-  it('waits for the marker after a known folder disappears, then follows its external move', async () => {
-    const vault = createInMemoryApp({ files: { [`${DEFAULT_ROOT}/library.json`]: '{}' } });
+  it('adopts an unmarked legacy folder only after an explicit choice', async () => {
+    const legacyIndex = `${DEFAULT_ROOT}/assets-metadata.json`;
+    const vault = createInMemoryApp({ files: { [legacyIndex]: '{}' } });
     const storage = await loadStorage();
 
-    await storage.initializeAtlasStorage(vault.app);
-    expect(vault.files.get(MARKER_PATH)).toBeDefined();
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(vault.files.has(`${DEFAULT_ROOT}/atlas-vtt-storage.json`)).toBe(false);
 
-    await vault.app.vault.adapter.rmdir(DEFAULT_ROOT, true);
-    expect(await storage.refreshAtlasStorageLocation()).toBe(false);
-    expect(await vault.app.vault.adapter.exists(DEFAULT_ROOT)).toBe(false);
+    await storage.createDefaultAtlasStorage();
+    expect(await initialization).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
 
+    await vault.app.vault.adapter.write(`${DEFAULT_ROOT}/library.json`, '{}');
+    await storage.ensureAtlasStorageMarker();
+    expect(vault.files.has(`${DEFAULT_ROOT}/atlas-vtt-storage.json`)).toBe(true);
+  });
+
+  it('waits for both the marker and library data when sync delivers them separately', async () => {
+    const vault = createInMemoryApp();
+    vault.folders.delete(DEFAULT_ROOT);
+    const storage = await loadStorage();
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const syncedRoot = 'Worlds/Current Campaign/Atlas Data';
+    const markerPath = `${syncedRoot}/atlas-vtt-storage.json`;
+    await vault.app.vault.create(markerPath, MARKER);
+    vault.emit('create', new TFile(markerPath));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    let settled = false;
+    void initialization.then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    await vault.app.vault.create(`${syncedRoot}/library.json`, '{}');
+    vault.emit('create', new TFile(`${syncedRoot}/library.json`));
+    expect(await initialization).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe(syncedRoot);
+  });
+
+  it('finds the new marker even while the old folder still exists', async () => {
+    const vault = createInMemoryApp({
+      files: {
+        [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER,
+        [`${DEFAULT_ROOT}/library.json`]: '{}',
+      },
+    });
+    const storage = await loadStorage();
+
+    expect(await storage.initializeAtlasStorage(vault.app)).toBe(true);
     const movedRoot = 'Worlds/Current Campaign/Atlas Data';
-    await vault.app.vault.create(`${movedRoot}/atlas-vtt-storage.json`, MARKER);
+    await vault.app.vault.adapter.remove(`${DEFAULT_ROOT}/atlas-vtt-storage.json`);
+    await vault.app.vault.adapter.remove(`${DEFAULT_ROOT}/library.json`);
+    await vault.app.vault.adapter.write(`${movedRoot}/atlas-vtt-storage.json`, MARKER);
+    await vault.app.vault.adapter.write(`${movedRoot}/library.json`, '{}');
+
+    expect(await vault.app.vault.adapter.exists(DEFAULT_ROOT)).toBe(true);
     expect(await storage.refreshAtlasStorageLocation()).toBe(true);
     expect(storage.getAtlasStorageRoot()).toBe(movedRoot);
+  });
+
+  it('resolves a marker that arrives through a vault create event', async () => {
+    const vault = createInMemoryApp();
+    vault.folders.delete(DEFAULT_ROOT);
+    const storage = await loadStorage();
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const syncedRoot = 'Campaigns/Dragon Coast/Atlas Data';
+    const markerPath = `${syncedRoot}/atlas-vtt-storage.json`;
+    await vault.app.vault.create(markerPath, MARKER);
+    vault.emit('create', new TFile(markerPath));
+    await vault.app.vault.create(`${syncedRoot}/library.json`, '{}');
+    vault.emit('create', new TFile(`${syncedRoot}/library.json`));
+
+    expect(await initialization).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe(syncedRoot);
   });
 });
