@@ -26,6 +26,8 @@ let existingInstallation = false;
 let markerPending = false;
 let allowIncompleteMarkedStorage = false;
 let warningShown = false;
+let rootRevision = 0;
+let markerScanRevision = 0;
 let warningNotice: ReturnType<typeof showNotice> | null = null;
 let ambiguousStorage = false;
 let storageNotice: ReturnType<typeof showNoticeWithAction> | null = null;
@@ -42,6 +44,7 @@ function validRootPath(path: string): boolean {
 }
 
 function setRootPath(path: string): void {
+  if (rootPath !== path) rootRevision++;
   rootPath = path;
   setAtlasStorageRoot(path);
   setLibraryStorageRoot(path);
@@ -153,6 +156,7 @@ function showStorageChoice(message: string, actionLabel: string, action: () => P
   const key = `${message}\n${actionLabel}`;
   if (storageNotice && storageChoiceKey === key) return;
   hideStorageChoice();
+  clearStorageWarning();
   pendingStorageChoice = action;
   storageChoiceKey = key;
   signalChoiceReady?.();
@@ -226,6 +230,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
 
     const chooseMarker = async (candidateRoot: string): Promise<void> => {
       const candidates = await findStorageCandidates();
+      if (settled) return;
       if (candidates.length !== 1 || candidates[0]?.root !== candidateRoot) {
         await scan();
         return;
@@ -238,7 +243,9 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       if (settled) return;
       if (candidates.length === 1) {
         const candidate = candidates[0]!;
-        if (await hasSyncableStorageData(candidate.root)) {
+        const hasData = await hasSyncableStorageData(candidate.root);
+        if (settled) return;
+        if (hasData) {
           finish(candidate.root, true, false, false);
         } else {
           // A marker may sync in while the user is choosing to create/adopt a
@@ -266,6 +273,7 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
         }
       }
       const wasExisting = existed && await hasStorageData(DEFAULT_ATLAS_VTT_DIR);
+      if (settled) return;
       const markersAfterFolderCreation = await findStorageCandidates();
       if (settled) return;
       if (markersAfterFolderCreation.length > 1) {
@@ -311,7 +319,9 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
         ambiguousStorage = false;
         if (candidates.length === 1) {
           const candidate = candidates[0]!;
-          if (await hasSyncableStorageData(candidate.root)) {
+          const hasData = await hasSyncableStorageData(candidate.root);
+          if (settled) return;
+          if (hasData) {
             finish(candidate.root, true, false, false);
             return;
           }
@@ -517,17 +527,28 @@ export async function ensureAtlasStorageMarker(): Promise<void> {
  */
 export async function refreshAtlasStorageLocation(forceScan = false): Promise<boolean> {
   if (!app) return false;
-  // Block writes while a marker event is being checked for a second copy.
-  if (forceScan) ambiguousStorage = true;
+  // A later marker event makes any validation already in flight stale.
+  if (forceScan) {
+    markerScanRevision++;
+    ambiguousStorage = true;
+  }
+  const validationRevision = markerScanRevision;
+  const validationRootRevision = rootRevision;
+  const validationRoot = rootPath;
+  const isCurrent = (): boolean =>
+    validationRevision === markerScanRevision && validationRootRevision === rootRevision;
 
-  const currentMarkerPath = markerPathFor(rootPath);
+  const currentMarkerPath = markerPathFor(validationRoot);
   if (!forceScan && !ambiguousStorage && await app.vault.adapter.exists(currentMarkerPath)) {
+    if (!isCurrent()) return false;
     const marker = await readMarker(currentMarkerPath);
+    if (!isCurrent() || ambiguousStorage) return false;
     if (!marker) {
       showStorageWarning(t('storage.invalidMarker', { path: currentMarkerPath }));
       return false;
     }
-    const hasData = await hasSyncableStorageData(rootPath);
+    const hasData = await hasSyncableStorageData(validationRoot);
+    if (!isCurrent() || ambiguousStorage) return false;
     if (allowIncompleteMarkedStorage || hasData) {
       if (hasData) {
         markerPending = false;
@@ -549,6 +570,7 @@ export async function refreshAtlasStorageLocation(forceScan = false): Promise<bo
   } catch {
     return false;
   }
+  if (!isCurrent()) return false;
 
   if (candidates.length > 1) {
     ambiguousStorage = true;
@@ -564,6 +586,7 @@ export async function refreshAtlasStorageLocation(forceScan = false): Promise<bo
       return false;
     }
     const hasData = await hasSyncableStorageData(candidate.root);
+    if (!isCurrent() || ambiguousStorage) return false;
     if (hasData || allowIncompleteMarkedStorage) {
       setRootPath(candidate.root);
       clearStorageWarning();
@@ -574,8 +597,11 @@ export async function refreshAtlasStorageLocation(forceScan = false): Promise<bo
     return false;
   }
 
-  if (markerPending && await app.vault.adapter.exists(rootPath)) return true;
+  if (markerPending && await app.vault.adapter.exists(validationRoot)) {
+    return isCurrent();
+  }
 
+  if (!isCurrent()) return false;
   showStorageWarning(t('storage.missing'));
   return false;
 }

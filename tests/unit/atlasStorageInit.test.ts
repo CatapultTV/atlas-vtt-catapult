@@ -16,6 +16,43 @@ afterEach(() => {
 });
 
 describe('Atlas storage location recovery', () => {
+  it('discards a marker check that became stale while a duplicate marker was appearing', async () => {
+    const vault = createInMemoryApp({
+      files: {
+        [MARKER_PATH]: MARKER,
+        [`${DEFAULT_ROOT}/library.json`]: '{}',
+      },
+    });
+    const storage = await loadStorage();
+    await storage.initializeAtlasStorage(vault.app);
+
+    let started!: () => void;
+    let release!: () => void;
+    const readStarted = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const read = vi.spyOn(vault.app.vault.adapter, 'read');
+    const originalRead = read.getMockImplementation()!;
+    read.mockImplementationOnce(async (path: string) => {
+      started();
+      await gate;
+      return originalRead(path);
+    });
+
+    const oldValidation = storage.refreshAtlasStorageLocation();
+    await readStarted;
+
+    const duplicateRoot = 'Worlds/Second Campaign/Atlas Data';
+    await vault.app.vault.adapter.write(`${duplicateRoot}/atlas-vtt-storage.json`, MARKER);
+    await vault.app.vault.adapter.write(`${duplicateRoot}/library.json`, '{}');
+    const duplicateCheck = storage.refreshAtlasStorageLocation(true);
+    await expect(duplicateCheck).resolves.toBe(false);
+
+    release();
+    await expect(oldValidation).resolves.toBe(false);
+    expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
+    read.mockRestore();
+  });
+
   it('does not create a library automatically in a vault with no marker', async () => {
     const vault = createInMemoryApp();
     vault.folders.delete(DEFAULT_ROOT);
