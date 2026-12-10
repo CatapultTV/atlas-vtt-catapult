@@ -309,10 +309,48 @@ export function interceptWrites(target: object, method: string, before: (path: s
  * Starts Atlas storage in a test vault and confirms adoption/creation when no
  * marker is present. A synced marker with its library data is accepted as-is.
  */
-export async function initializeInMemoryAtlasStorage(vault: InMemoryApp | App): Promise<boolean> {
-  const app = vault instanceof App ? vault : vault.app;
-  const { initializeAtlasStorage, createDefaultAtlasStorage } = await import('../../src/app/atlasStorageInit');
-  const initialization = initializeAtlasStorage(app);
-  await createDefaultAtlasStorage();
-  return initialization;
+export async function initializeInMemoryAtlasStorage(vault: InMemoryApp): Promise<boolean> {
+  const markerName = 'atlas-vtt-storage.json';
+  const markerExists = [...vault.files.keys()].some((path) => path.split('/').pop() === markerName);
+  const dataPath = [...vault.files.keys()].find((path) =>
+    path.endsWith('/library.json') ||
+    path.endsWith('/assets-metadata.json') ||
+    path.endsWith('/.atlas-data/assets-metadata.json'),
+  );
+  const root = dataPath
+    ? dataPath.endsWith('/.atlas-data/assets-metadata.json')
+      ? dataPath.slice(0, -'/.atlas-data/assets-metadata.json'.length)
+      : dataPath.slice(0, dataPath.lastIndexOf('/'))
+    : 'atlas-vtt';
+
+  // Test fixtures stand for a vault whose storage has already been accepted.
+  // Seeding the marker avoids invoking UI notices in tests without a DOM.
+  if (!markerExists) {
+    await vault.app.vault.adapter.write(
+      `${root}/${markerName}`,
+      JSON.stringify({ format: 'atlas-vtt-storage', version: 1 }),
+    );
+  }
+  if (!dataPath) {
+    const emptyMetadata = {
+      collections: {
+        default: {
+          id: 'default',
+          uid: 'test-default',
+          version: 1,
+          name: 'Default',
+          tags: {},
+          settings: { conditions: [] },
+          createdAt: 0,
+          modifiedAt: 0,
+        },
+      },
+      assets: {},
+      version: 2,
+    };
+    await vault.app.vault.adapter.write(`${root}/assets-metadata.json`, JSON.stringify(emptyMetadata));
+  }
+
+  const { initializeAtlasStorage } = await import('../../src/app/atlasStorageInit');
+  return initializeAtlasStorage(vault.app);
 }
