@@ -88,10 +88,12 @@ function showStorageWarning(message: string): void {
   warningNotice = showNotice(message, 0);
 }
 
-async function resolveStorage(): Promise<boolean> {
+async function resolveStorage(currentGeneration: number): Promise<boolean> {
   if (!app) throw new Error('Atlas storage cannot be resolved without an Obsidian app');
+  const isCurrent = (): boolean => generation === currentGeneration && app !== null;
   const manual = manualRoot();
   if (manual && await hasStorageData(manual)) {
+    if (!isCurrent()) return false;
     setRootPath(manual);
     existingInstallation = true;
     initialized = true;
@@ -99,6 +101,7 @@ async function resolveStorage(): Promise<boolean> {
   }
 
   const candidates = await findStorageCandidates();
+  if (!isCurrent()) return false;
   if (candidates.length > 0) {
     setRootPath(candidates[0]!);
     existingInstallation = true;
@@ -107,22 +110,29 @@ async function resolveStorage(): Promise<boolean> {
   }
 
   const existed = await app.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
+  if (!isCurrent()) return false;
   if (!existed) {
     try {
       await app.vault.createFolder(DEFAULT_ATLAS_VTT_DIR);
     } catch (error) {
       if (!(await app.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR))) throw error;
     }
+    if (!isCurrent()) return false;
   }
+  const hasExistingData = existed && await hasStorageData(DEFAULT_ATLAS_VTT_DIR);
+  if (!isCurrent()) return false;
   setRootPath(DEFAULT_ATLAS_VTT_DIR);
-  existingInstallation = existed && await hasStorageData(DEFAULT_ATLAS_VTT_DIR);
+  existingInstallation = hasExistingData;
   initialized = true;
   return existingInstallation;
 }
 
 /** Finds the best existing Atlas folder, or creates the default folder for a first run. */
 export function initializeAtlasStorage(appInstance: App): Promise<boolean> {
-  if (initialized && app === appInstance) return refreshAtlasStorageLocation().then(() => existingInstallation);
+  if (initialized && app === appInstance) return refreshAtlasStorageLocation().then((found) => {
+    if (!found) throw new Error('Atlas storage folder is missing');
+    return existingInstallation;
+  });
   if (initialization && app === appInstance) return initialization;
   app = appInstance;
   initialized = false;
@@ -135,7 +145,7 @@ export function initializeAtlasStorage(appInstance: App): Promise<boolean> {
       if (!(await Promise.race([layoutReady, cancelled]))) return false;
     }
     if (currentGeneration !== generation || app !== appInstance) return false;
-    return resolveStorage();
+    return resolveStorage(currentGeneration);
   })().catch((error: unknown) => {
     if (currentGeneration === generation) {
       initialization = null;
