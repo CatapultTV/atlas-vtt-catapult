@@ -442,7 +442,8 @@ export function initializeAtlasStorage(appInstance: App, choice?: ExplicitAtlasS
     initialized = true;
     return hasData;
   })().catch((error: unknown) => {
-    if (isCurrentInitialization()) initialization = null;
+    if (!isCurrentInitialization()) return false;
+    initialization = null;
     throw error;
   });
   return initialization;
