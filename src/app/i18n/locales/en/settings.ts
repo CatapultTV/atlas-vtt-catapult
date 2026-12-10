@@ -39,7 +39,7 @@ export const settings = {
   'settings.storage.clear': 'Clear',
   'settings.storage.heading': 'Storage',
   'settings.storage.location': 'Atlas folder location',
-  'settings.storage.locationHint': 'Enter a path relative to the vault root. Atlas normally finds the correct folder automatically; use this to choose a specific existing Atlas folder.',
+  'settings.storage.locationHint': 'Enter a path relative to the vault root. Atlas normally finds the correct folder automatically; use this to choose a specific existing Atlas folder. A manual override is saved on this device.',
   'settings.storage.usePath': 'Use path',
   'settings.storage.automatic': 'Automatic',
   'settings.storage.pathSaved': 'Atlas folder location saved.',

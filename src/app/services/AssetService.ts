@@ -30,7 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
-import { ensureAtlasStorageMarker, getAtlasStorageRoot, refreshAtlasStorageLocation, waitForAtlasStorage } from '../atlasStorageInit';
+import { getAtlasStorageRoot, refreshAtlasStorageLocation, waitForAtlasStorage } from '../atlasStorageInit';
 
 export interface BaseAsset {
   id: string;
@@ -301,10 +301,8 @@ export class AssetService {
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
     await this.loadMetadata();
-    // Read and persist the library files before publishing the marker. A synced marker
-    // must not arrive ahead of the library it identifies.
+    // Read and reconcile the library files before other services use them.
     await this.reconcileOnceVaultIsListed();
-    await ensureAtlasStorageMarker();
   }
 
   /** The first check of the index against the vault, which reads the library files; null until initialization starts it. */

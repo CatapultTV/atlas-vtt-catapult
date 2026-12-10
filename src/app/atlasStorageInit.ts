@@ -56,15 +56,17 @@ async function findStorageCandidates(): Promise<string[]> {
   const roots = new Set<string>();
 
   for (const file of app.vault.getFiles()) {
-    if (file.name !== 'library.json' && file.name !== 'assets-metadata.json') continue;
-    const root = parentOf(file.path);
-    if (validRootPath(root) && await hasStorageData(root)) roots.add(root);
+    if ((file.name === 'library.json' || file.name === 'assets-metadata.json') && file.stat.size > 0) {
+      const root = parentOf(file.path);
+      if (validRootPath(root)) roots.add(root);
+    }
   }
 
   // Older installations may only have the hidden metadata cache.
   for (const folder of app.vault.getAllFolders()) {
-    if (!validRootPath(folder.path)) continue;
-    if (await hasStorageData(folder.path)) roots.add(folder.path);
+    if (folder.name !== 'atlas-vtt' || !validRootPath(folder.path)) continue;
+    const stat = await app.vault.adapter.stat(`${folder.path}/.atlas-data/assets-metadata.json`);
+    if (stat?.type === 'file' && stat.size > 0) roots.add(folder.path);
   }
 
   return [...roots].sort((a, b) => {
@@ -177,11 +179,6 @@ export function isAtlasStorageDataPath(path: string): boolean {
   return name === 'library.json' || name === 'assets-metadata.json';
 }
 
-/** Kept as a harmless compatibility export while older call sites are migrated. */
-export function isAtlasStorageMarkerPath(_path: string): boolean {
-  return false;
-}
-
 /** A manually entered path is an override and must already contain recognisable Atlas data. */
 export async function setManualAtlasStorageRoot(path: string): Promise<void> {
   if (!app) throw new Error('Atlas storage has not been initialized');
@@ -236,16 +233,6 @@ export function followAtlasStorageRename(oldPath: string, newPath: string): bool
   setRootPath(nextRoot);
   if (wasManual) app?.saveLocalStorage(MANUAL_ROOT_KEY, nextRoot);
   return true;
-}
-
-/** No marker is needed: the library data itself establishes ownership. */
-export async function ensureAtlasStorageMarker(): Promise<void> {
-  if (!(await hasStorageData(rootPath))) throw new Error('Atlas library files have not been saved yet');
-}
-
-/** First-run storage is created automatically; retained for compatibility with older callers. */
-export async function createDefaultAtlasStorage(): Promise<void> {
-  if (!initialized) await initializeAtlasStorage(app!);
 }
 
 /** Cancels any startup continuation when Atlas unloads. */
