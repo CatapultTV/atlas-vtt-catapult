@@ -276,7 +276,18 @@ function waitForStorageSelection(appInstance: App): Promise<boolean> {
       if (markersAfterFolderCreation.length === 1) {
         const candidate = markersAfterFolderCreation[0]!;
         const hasData = await hasStorageData(candidate.root);
-        finish(candidate.root, true, false, !hasData);
+        if (settled) return;
+        if (hasData) {
+          finish(candidate.root, true, false, false);
+        } else {
+          // A marker arrived while the user was choosing a new folder. Do not
+          // silently adopt it until its syncable library data has arrived.
+          showStorageChoice(
+            t('storage.markerWaiting'),
+            t('storage.useMarker'),
+            () => chooseMarker(candidate.root),
+          );
+        }
         return;
       }
       finish(DEFAULT_ATLAS_VTT_DIR, wasExisting, true, false);
