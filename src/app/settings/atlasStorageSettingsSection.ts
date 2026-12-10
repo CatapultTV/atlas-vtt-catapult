@@ -1,11 +1,11 @@
-import { Setting, type App } from 'obsidian';
+import { Setting } from 'obsidian';
 import { getAtlasStorageRoot, setManualAtlasStorageRoot, useAutomaticAtlasStorage } from '../atlasStorageInit';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
 import type { AtlasSettingSection } from './settingSections';
 
 /** The storage folder can be discovered automatically or pinned to a vault-relative path. */
-export function atlasStorageSettingsSection(app: App): AtlasSettingSection {
+export function atlasStorageSettingsSection(): AtlasSettingSection {
   return {
     heading: t('settings.storage.heading'),
     rows: [{

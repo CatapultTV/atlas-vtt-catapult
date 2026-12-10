@@ -312,7 +312,7 @@ export default class AtlasVTTPlugin extends Plugin {
       soundSettingsSection(this.settingsService, soundDirector),
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
       mapsSettingsSection(this.settingsService),
-      atlasStorageSettingsSection(this.app),
+      atlasStorageSettingsSection(),
       mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),

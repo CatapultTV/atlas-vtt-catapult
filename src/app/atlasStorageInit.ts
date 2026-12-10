@@ -184,7 +184,7 @@ export async function setManualAtlasStorageRoot(path: string): Promise<void> {
 export async function useAutomaticAtlasStorage(): Promise<void> {
   if (!app) return;
   app.saveLocalStorage(MANUAL_ROOT_KEY, null);
-  await refreshAtlasStorageLocation(true);
+  if (!(await refreshAtlasStorageLocation(true))) throw new Error('No Atlas library could be found in the vault');
 }
 
 /** Rechecks the manual path or chooses the highest-priority valid library in the vault. */
@@ -198,6 +198,8 @@ export async function refreshAtlasStorageLocation(_forceScan = false): Promise<b
   }
   const candidates = await findStorageCandidates();
   if (candidates.length === 0) {
+    existingInstallation = false;
+    initialized = false;
     showStorageWarning(t('storage.missing'));
     return false;
   }
