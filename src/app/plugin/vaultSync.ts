@@ -112,7 +112,7 @@ export function registerVaultSync(plugin: Plugin): void {
     app.vault.on('rename', (file, oldPath) => {
       followAtlasStorageRename(oldPath, file.path);
       if (file instanceof TFile && (isAtlasStorageDataPath(file.path) || isAtlasStorageDataPath(oldPath))) {
-        runInBackground(refreshAtlasStorageLocation(true), 'Resolving a moved Atlas storage folder');
+        runInBackground(refreshAtlasStorageLocation(), 'Resolving a moved Atlas storage folder');
       }
       if (file instanceof TFolder) {
         // The open map first, so its next autosave cannot write the old folder back.
@@ -135,7 +135,7 @@ export function registerVaultSync(plugin: Plugin): void {
   plugin.registerEvent(
     app.vault.on('delete', (file) => {
       if (file instanceof TFile && isAtlasStorageDataPath(file.path)) {
-        runInBackground(refreshAtlasStorageLocation(true), 'Resolving a moved Atlas storage folder');
+        runInBackground(refreshAtlasStorageLocation(), 'Resolving a moved Atlas storage folder');
       }
       if (file instanceof TFile && file.extension === EXTENSION_ATLASMAP) {
         closeMapTab(app, file.path);
@@ -150,7 +150,7 @@ export function registerVaultSync(plugin: Plugin): void {
   plugin.registerEvent(
     app.vault.on('modify', (file) => {
       if (isAtlasStorageDataPath(file.path)) {
-        runInBackground(refreshAtlasStorageLocation(true), 'Checking Atlas storage data');
+        runInBackground(refreshAtlasStorageLocation(), 'Checking Atlas storage data');
       }
       if (isLibraryFile(file.path)) scheduleCheck();
     })
@@ -163,9 +163,6 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
-        if (isAtlasStorageMarkerPath(file.path)) {
-          runInBackground(refreshAtlasStorageLocation(true), 'Checking Atlas storage markers');
-        }
         if (
           file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
           isAtlasStorageDataPath(file.path) ||
