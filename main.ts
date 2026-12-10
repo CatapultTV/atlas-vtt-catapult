@@ -9,6 +9,7 @@ import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
 import { cancelAtlasStorageInitialization, initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { atlasStorageSettingsSection } from './src/app/settings/atlasStorageSettingsSection';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -311,6 +312,7 @@ export default class AtlasVTTPlugin extends Plugin {
       soundSettingsSection(this.settingsService, soundDirector),
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
       mapsSettingsSection(this.settingsService),
+      atlasStorageSettingsSection(this.app),
       mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),

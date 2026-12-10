@@ -445,7 +445,7 @@ export function initializeAtlasStorage(appInstance: App, choice?: ExplicitAtlasS
     if (!isCurrentInitialization()) return false;
     initialization = null;
     throw error;
-  });
+  }).finally(() => { cancelStartup = null; });
   return initialization;
 }
 
