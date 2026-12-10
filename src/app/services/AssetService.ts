@@ -301,9 +301,10 @@ export class AssetService {
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
     await this.loadMetadata();
-    // Write the marker last: a synced marker must not arrive ahead of the library it identifies.
-    await ensureAtlasStorageMarker();
+    // Read and persist the library files before publishing the marker. A synced marker
+    // must not arrive ahead of the library it identifies.
     await this.reconcileOnceVaultIsListed();
+    await ensureAtlasStorageMarker();
   }
 
   /** The first check of the index against the vault, which reads the library files; null until initialization starts it. */

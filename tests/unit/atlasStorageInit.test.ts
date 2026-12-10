@@ -60,6 +60,26 @@ describe('Atlas storage location recovery', () => {
     expect(vault.files.has(`${DEFAULT_ROOT}/atlas-vtt-storage.json`)).toBe(true);
   });
 
+  it('publishes the marker only after the first library file has been written', async () => {
+    const vault = createInMemoryApp();
+    vault.folders.delete(DEFAULT_ROOT);
+    const storage = await loadStorage();
+    const { AssetService } = await import('../../src/app/services/AssetService');
+
+    const initialization = storage.initializeAtlasStorage(vault.app);
+    await Promise.resolve();
+    await Promise.resolve();
+    await storage.createDefaultAtlasStorage();
+    await initialization;
+
+    const assets = AssetService.getInstance(vault.app);
+    await assets.initialize();
+
+    expect(vault.files.has(`${DEFAULT_ROOT}/library.json`)).toBe(true);
+    expect(vault.files.has(`${DEFAULT_ROOT}/atlas-vtt-storage.json`)).toBe(true);
+    AssetService.resetInstance();
+  });
+
   it('waits for both the marker and library data when sync delivers them separately', async () => {
     const vault = createInMemoryApp();
     vault.folders.delete(DEFAULT_ROOT);
