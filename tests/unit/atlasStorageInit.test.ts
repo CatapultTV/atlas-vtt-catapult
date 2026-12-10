@@ -32,6 +32,7 @@ describe('Atlas storage location recovery', () => {
     expect(await initialization).toBe(false);
     expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
     expect(await vault.app.vault.adapter.exists(`${DEFAULT_ROOT}/atlas-vtt-storage.json`)).toBe(false);
+    await expect(storage.ensureAtlasStorageMarker()).rejects.toThrow('Atlas library files have not been saved yet');
 
     await vault.app.vault.adapter.write(`${DEFAULT_ROOT}/library.json`, '{}');
     await storage.ensureAtlasStorageMarker();
@@ -104,6 +105,25 @@ describe('Atlas storage location recovery', () => {
     vault.emit('create', new TFile(`${syncedRoot}/library.json`));
     expect(await initialization).toBe(true);
     expect(storage.getAtlasStorageRoot()).toBe(syncedRoot);
+  });
+
+  it('stops accepting marker-only storage after its data arrives and later disappears', async () => {
+    const vault = createInMemoryApp({
+      files: { [`${DEFAULT_ROOT}/atlas-vtt-storage.json`]: MARKER },
+    });
+    const storage = await loadStorage();
+
+    expect(await storage.initializeAtlasStorage(vault.app, {
+      root: DEFAULT_ROOT,
+      allowIncompleteMarker: true,
+    })).toBe(false);
+    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
+
+    await vault.app.vault.adapter.write(`${DEFAULT_ROOT}/library.json`, '{}');
+    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
+
+    await vault.app.vault.adapter.remove(`${DEFAULT_ROOT}/library.json`);
+    expect(await storage.refreshAtlasStorageLocation()).toBe(false);
   });
 
   it('validates the current marker without enumerating every vault file on routine checks', async () => {
