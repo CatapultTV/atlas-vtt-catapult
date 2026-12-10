@@ -1,13 +1,15 @@
 import { beforeEach, expect, it } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage } from '../mocks/inMemoryVault';
 
 const METADATA_PATH = 'atlas-vtt/.atlas-data/assets-metadata.json';
 
 beforeEach(() => { (AssetService as any).instance = null; });
 
 async function emptyService(): Promise<AssetService> {
-  const { app } = createInMemoryApp({ files: { 'goblin.webp': '', 'forest.webp': '' } });
+  const vault = createInMemoryApp({ files: { 'goblin.webp': '', 'forest.webp': '' } });
+  await initializeInMemoryAtlasStorage(vault);
+  const { app } = vault;
   const service = AssetService.getInstance(app as any);
   await service.initialize();
   return service;
@@ -77,7 +79,9 @@ it('moves tags saved before tag groups into the groups whose assets carry them',
       scene: asset('scene', 'scene', ['Shared']),
     },
   };
-  const { app } = createInMemoryApp({ files: { 'goblin.webp': '', 'forest.webp': '', [METADATA_PATH]: JSON.stringify(metadata) } });
+  const vault = createInMemoryApp({ files: { 'goblin.webp': '', 'forest.webp': '', [METADATA_PATH]: JSON.stringify(metadata) } });
+  await initializeInMemoryAtlasStorage(vault);
+  const { app } = vault;
   const service = AssetService.getInstance(app as any);
   await service.initialize();
 

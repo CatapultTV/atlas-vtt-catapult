@@ -6,7 +6,7 @@ import { registerVaultSync } from '../../../src/app/plugin/vaultSync';
 import { closeMapTab } from '../../../src/app/plugin/atlasLeaves';
 import { SceneFileWriter } from '../../../src/app/services/sceneFileWriter';
 import { showNotice } from '../../../src/app/ui/notice';
-import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../../mocks/inMemoryVault';
 
 // The check runs at once instead of after the vault went quiet.
 vi.mock('obsidian', async (importOriginal) => ({
@@ -46,6 +46,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 /** Starts Atlas on a vault: the index, its first check, and the vault's events. */
 async function start(vault: InMemoryApp): Promise<Device> {
+  await initializeInMemoryAtlasStorage(vault);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();

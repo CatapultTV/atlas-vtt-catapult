@@ -3,7 +3,7 @@ import { TFile, type Plugin } from 'obsidian';
 import { AssetService } from '../../src/app/services/AssetService';
 import { registerVaultSync } from '../../src/app/plugin/vaultSync';
 import { presentedSceneOf } from '../../src/app/services/presentedScene';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/plugin/atlasLeaves', () => ({ closeMapTab: vi.fn(), getLoadedAtlasView: vi.fn(() => null) }));
 
@@ -14,6 +14,7 @@ const MAP = JSON.stringify({ version: 4, state: { schema: 'atlas-vtt', version: 
 /** A vault with two scenes, the cave presented to players. */
 async function presentingCave(): Promise<{ vault: InMemoryApp; assets: AssetService }> {
   const vault = createInMemoryApp({ files: { [CAVE]: MAP, [CRYPT]: MAP } });
+  await initializeInMemoryAtlasStorage(vault);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();

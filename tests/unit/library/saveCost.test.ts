@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService, type Asset, type EncounterAsset } from '../../../src/app/services/AssetService';
 import { RECORD_KEY, serializeRecord } from '../../../src/app/services/library/recordFile';
 import { hashText } from '../../../src/app/utils/hashing';
-import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../../mocks/inMemoryVault';
 
 vi.mock('../../../src/app/services/library/recordFile', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/app/services/library/recordFile')>();
@@ -59,6 +59,7 @@ interface Device extends InMemoryApp {
 async function device(): Promise<Device> {
   AssetService.resetInstance();
   const vault = createInMemoryApp({ files: library(), folders: ['atlas-vtt/collections'] });
+  await initializeInMemoryAtlasStorage(vault);
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();
   await assets.vaultChecked();

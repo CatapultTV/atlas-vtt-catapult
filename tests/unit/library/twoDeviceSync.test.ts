@@ -4,7 +4,7 @@ import { AssetService, type Asset, type TokenAsset } from '../../../src/app/serv
 import { AssetThumbnailService, THUMBNAIL_DIR } from '../../../src/app/services/AssetThumbnailService';
 import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
 import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
-import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../../mocks/inMemoryVault';
 import { FakeSync, seededRandom } from './fakeSync';
 
 /**
@@ -27,11 +27,13 @@ interface Device {
   assets: AssetService;
 }
 
-function startDevice(name: string, files: Record<string, string> = {}, folders: readonly string[] = []): Promise<Device> {
-  AssetService.resetInstance();
+async function startDevice(name: string, files: Record<string, string> = {}, folders: readonly string[] = []): Promise<Device> {
   const vault = createInMemoryApp({ files, folders: ['atlas-vtt/collections', ...folders] });
+  await initializeInMemoryAtlasStorage(vault);
+  AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
-  return assets.initialize().then(() => ({ name, vault, assets }));
+  await assets.initialize();
+  return { name, vault, assets };
 }
 
 const isSynced = (path: string): boolean => !path.split('/').some((part) => part.startsWith('.'));

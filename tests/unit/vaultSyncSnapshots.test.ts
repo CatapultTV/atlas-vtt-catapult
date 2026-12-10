@@ -3,7 +3,7 @@ import { TFile, type Plugin } from 'obsidian';
 import { AssetService } from '../../src/app/services/AssetService';
 import { registerVaultSync } from '../../src/app/plugin/vaultSync';
 import { sceneSnapshotFolder } from '../../src/app/snapshots/snapshotPaths';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../mocks/inMemoryVault';
 
 // The check runs at once instead of after the vault went quiet.
 vi.mock('obsidian', async (importOriginal) => ({
@@ -17,6 +17,7 @@ const MAP = JSON.stringify({ version: 4, state: { schema: 'atlas-vtt', version: 
 
 async function syncedVault(): Promise<{ vault: InMemoryApp; assets: AssetService; folder: string }> {
   const vault = createInMemoryApp({ files: { [MAP_PATH]: MAP } });
+  await initializeInMemoryAtlasStorage(vault);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();

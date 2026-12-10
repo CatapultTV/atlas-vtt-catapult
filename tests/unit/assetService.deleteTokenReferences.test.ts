@@ -1,11 +1,13 @@
 import { beforeEach, expect, it } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage } from '../mocks/inMemoryVault';
 
 beforeEach(() => { (AssetService as any).instance = null; });
 
 async function setup() {
-  const { app, files } = createInMemoryApp({ files: { 'goblin.webp': '', 'orc.webp': '' } });
+  const vault = createInMemoryApp({ files: { 'goblin.webp': '', 'orc.webp': '' } });
+  await initializeInMemoryAtlasStorage(vault);
+  const { app, files } = vault;
   const service = AssetService.getInstance(app as any);
   await service.initialize();
   const goblin = await service.addTokenAsset({ name: 'Goblin', imagePath: 'goblin.webp', collection: 'default', tags: [] });

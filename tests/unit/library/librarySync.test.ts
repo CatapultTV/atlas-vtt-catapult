@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { RECORD_KEY } from '../../../src/app/services/library/recordFile';
 import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
-import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+import { createInMemoryApp, initializeInMemoryAtlasStorage, type InMemoryApp } from '../../mocks/inMemoryVault';
 
 const CACHE = 'atlas-vtt/.atlas-data/assets-metadata.json';
 const FEN = 'atlas-vtt/collections/Fen';
@@ -19,6 +19,7 @@ interface Device extends InMemoryApp {
 async function device(files: Record<string, string>): Promise<Device> {
   AssetService.resetInstance();
   const vault = createInMemoryApp({ files, folders: ['atlas-vtt/collections'] });
+  await initializeInMemoryAtlasStorage(vault);
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();
   return { ...vault, assets };
