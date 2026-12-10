@@ -122,7 +122,9 @@ it('gives the vault an identity and makes it the publisher of the collections it
 });
 
 it('leaves the index untouched when saving an import fails', async () => {
-  const { app } = createInMemoryApp();
+  const vault = createInMemoryApp();
+  await initializeInMemoryAtlasStorage(vault);
+  const { app } = vault;
   const service = AssetService.getInstance(app);
   await service.initialize();
   const collection = { id: 'Pack', uid: crypto.randomUUID(), version: 1, name: 'Pack', tags: {}, settings: { conditions: [] }, createdAt: 0, modifiedAt: 0 };

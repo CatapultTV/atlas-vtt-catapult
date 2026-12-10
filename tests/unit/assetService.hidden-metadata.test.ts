@@ -12,8 +12,6 @@ describe('AssetService hidden metadata saves', () => {
     const vault = createInMemoryApp();
     const { app } = vault;
     await initializeInMemoryAtlasStorage(vault);
-    const { app } = vault;
-    await initializeInMemoryAtlasStorage(vault);
     const service = AssetService.getInstance(app as any);
 
     await expect(
@@ -72,7 +70,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('rebuilds scene assets from atlasmap files when metadata has no assets', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',
@@ -100,6 +98,8 @@ describe('AssetService hidden metadata saves', () => {
         }),
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -114,7 +114,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('recovers token assets from collection token folders when metadata has other assets but no tokens', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',
@@ -149,6 +149,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/collections/default/tokens/recovered-token.webp': 'token-bytes',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -163,7 +165,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('strips generated timestamp/random suffixes when recovering token names from filenames', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',
@@ -198,6 +200,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/collections/default/tokens/Goodberry_1748296015230_72a74x.webp': 'token-bytes',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -208,7 +212,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('normalizes previously recovered token names that already include generated suffixes', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',
@@ -242,6 +246,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/collections/default/tokens/Goodberry_1748296015230_72a74x.webp': 'token-bytes',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -266,12 +272,14 @@ describe('AssetService hidden metadata saves', () => {
       assets: {},
       version: 2,
     });
-    const { app, files } = createInMemoryApp({
+    const vault = createInMemoryApp({
       files: {
         'atlas-vtt/.atlas-data/assets-metadata.json': emptyMetadata,
         'atlas-vtt/assets-metadata.json': emptyMetadata,
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app, files } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.addTokenAsset({
@@ -286,7 +294,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('does not recover encounter thumbnails as token assets', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',
@@ -311,6 +319,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/assets/encounter-thumbnails/encounter-1.png': 'thumb-bytes',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -321,7 +331,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('drops stale token metadata when file is missing and keeps recovered token only once', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       folders: [
         'atlas-vtt/collections',
         'atlas-vtt/collections/default',
@@ -356,6 +366,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/collections/default/tokens/goblin.webp': 'moved-token-bytes',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -366,7 +378,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('prunes previously recovered non-token global images from token metadata', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       files: {
         'atlas-vtt/.atlas-data/assets-metadata.json': JSON.stringify({
           collections: {
@@ -407,6 +419,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/collections/default/tokens/goblin.webp': 'goblin',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
@@ -417,7 +431,7 @@ describe('AssetService hidden metadata saves', () => {
   });
 
   it('updates encounter token references when a token image path changes', async () => {
-    const { app } = createInMemoryApp({
+    const vault = createInMemoryApp({
       files: {
         'atlas-vtt/.atlas-data/assets-metadata.json': JSON.stringify({
           collections: {
@@ -464,6 +478,8 @@ describe('AssetService hidden metadata saves', () => {
         'atlas-vtt/collections/default/tokens/goblin.webp': 'goblin',
       },
     });
+    await initializeInMemoryAtlasStorage(vault);
+    const { app } = vault;
     const service = AssetService.getInstance(app as any);
 
     await service.initialize();
