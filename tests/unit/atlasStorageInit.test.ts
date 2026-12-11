@@ -68,6 +68,22 @@ describe('Atlas storage discovery', () => {
     expect(vault.localStorage.get('atlas-vtt:manual-storage-root')).toBe('Campaign/Atlas Data');
   });
 
+  it('performs a fresh discovery when automatic storage is selected', async () => {
+    const vault = createInMemoryApp({ files: {
+      'atlas-vtt/library.json': '{}',
+      '00-Atlas/library.json': '{}',
+      'Campaign/Manual/library.json': '{}',
+    } });
+    const storage = await loadStorage();
+
+    await storage.initializeAtlasStorage(vault.app);
+    await storage.setManualAtlasStorageRoot('Campaign/Manual');
+    await storage.useAutomaticAtlasStorage();
+
+    expect(storage.getAtlasStorageRoot()).toBe('00-Atlas');
+    expect(vault.localStorage.get('atlas-vtt:manual-storage-root')).toBeUndefined();
+  });
+
   it('rejects absolute, hidden, traversal and non-Atlas paths', async () => {
     const vault = createInMemoryApp({ files: { 'atlas-vtt/library.json': '{}' } });
     const storage = await loadStorage();
