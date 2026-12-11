@@ -109,17 +109,23 @@ function showStorageWarning(message: string): void {
 
 /** Uses the current root while it is valid; scans the vault only when that root has gone. */
 async function findExistingStorageRoot(): Promise<string | null> {
+  const currentApp = app;
+  if (!currentApp) return null;
   const manual = manualRoot();
   if (manual && await hasStorageData(manual)) return manual;
 
   if (initialized) {
-    if (await hasStorageData(rootPath)) return rootPath;
-    if (!existingInstallation && await app!.vault.adapter.exists(rootPath)) return rootPath;
+    if (await hasStorageData(rootPath)) {
+      if (manual && manual !== rootPath) currentApp.saveLocalStorage(MANUAL_ROOT_KEY, rootPath);
+      return rootPath;
+    }
+    if (!existingInstallation && await currentApp.vault.adapter.exists(rootPath)) return rootPath;
   }
 
   const candidates = await findStorageCandidates();
-  if (candidates.length > 0) return candidates[0]!;
-  return findEmptyAtlasFolders()[0] ?? null;
+  const discoveredRoot = candidates[0] ?? findEmptyAtlasFolders()[0] ?? null;
+  if (discoveredRoot && manual) currentApp.saveLocalStorage(MANUAL_ROOT_KEY, discoveredRoot);
+  return discoveredRoot;
 }
 
 async function resolveStorage(currentGeneration: number): Promise<boolean> {
