@@ -11,7 +11,7 @@ import { isLibraryFile } from '../services/library/libraryPaths';
 import { EXTENSION_ATLASMAP, isScenePath } from '../utils/sceneFiles';
 import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
-import { followAtlasStorageRename, isAtlasStorageDataPath, notifyAtlasStorageChanged, refreshAtlasStorageLocation } from '../atlasStorageInit';
+import { followAtlasStorageRename, getAtlasStorageRoot, isAtlasStorageDataPath, notifyAtlasStorageChanged, refreshAtlasStorageLocation } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -82,8 +82,9 @@ export function registerVaultSync(plugin: Plugin): void {
   let storageRootMoved = false;
   const scheduleStorageRefresh = debounce(() => {
     const refresh = async (): Promise<void> => {
+      const previousRoot = getAtlasStorageRoot();
       if (!(await refreshAtlasStorageLocation())) return;
-      if (!storageRootMoved) return;
+      if (!storageRootMoved && previousRoot === getAtlasStorageRoot()) return;
       storageRootMoved = false;
       // Refresh the Asset Manager and reload open maps without closing their views.
       notifyAtlasStorageChanged();
