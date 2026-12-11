@@ -107,6 +107,12 @@ function showStorageWarning(message: string): void {
   warningNotice = showNotice(message, 0);
 }
 
+/** Performs a full discovery scan and applies the normal folder priority. */
+async function discoverStorageRoot(): Promise<string | null> {
+  const candidates = await findStorageCandidates();
+  return candidates[0] ?? findEmptyAtlasFolders()[0] ?? null;
+}
+
 /** Uses the current root while it is valid; scans the vault only when that root has gone. */
 async function findExistingStorageRoot(): Promise<string | null> {
   const currentApp = app;
@@ -128,8 +134,7 @@ async function findExistingStorageRoot(): Promise<string | null> {
     if (!existingInstallation && await currentApp.vault.adapter.exists(rootPath)) return rootPath;
   }
 
-  const candidates = await findStorageCandidates();
-  const discoveredRoot = candidates[0] ?? findEmptyAtlasFolders()[0] ?? null;
+  const discoveredRoot = await discoverStorageRoot();
   if (discoveredRoot && manual) currentApp.saveLocalStorage(MANUAL_ROOT_KEY, discoveredRoot);
   return discoveredRoot;
 }
@@ -232,7 +237,18 @@ export async function setManualAtlasStorageRoot(path: string): Promise<void> {
 export async function useAutomaticAtlasStorage(): Promise<void> {
   if (!app) return;
   app.saveLocalStorage(MANUAL_ROOT_KEY, null);
-  if (!(await refreshAtlasStorageLocation())) throw new Error('No Atlas library could be found in the vault');
+  const discoveredRoot = await discoverStorageRoot();
+  if (!discoveredRoot) {
+    existingInstallation = false;
+    initialized = false;
+    showStorageWarning(t('storage.missing'));
+    throw new Error('No Atlas library could be found in the vault');
+  }
+  setRootPath(discoveredRoot);
+  existingInstallation = await hasStorageData(discoveredRoot);
+  initialized = true;
+  warningNotice?.hide();
+  warningNotice = null;
 }
 
 /** Rechecks the manual path or chooses the highest-priority valid library in the vault. */
