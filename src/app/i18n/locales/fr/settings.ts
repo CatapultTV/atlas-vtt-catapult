@@ -38,6 +38,7 @@ export const settings: Translation = {
   'settings.navigation.fingersToolHint': 'Un doigt dessine, peint et mesure, comme le stylet. Deux doigts déplacent et zooment.',
   'settings.storage.clear': 'Vider',
   'settings.storage.heading': 'Stockage',
+  'settings.storage.atlasHeading': 'Dossier Atlas',
   'settings.storage.mapImageCache': 'Cache Mosaic Canvas',
   'settings.storage.mapImageCacheInfo': 'Garde les tuiles de chaque carte sur cet appareil, pour que les cartes s\'ouvrent vite. Ce qui est vidé est reconstruit quand une carte en a besoin.',
   'settings.storage.unavailable': 'Indisponible',
