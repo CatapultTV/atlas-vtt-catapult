@@ -72,24 +72,22 @@ async function findStorageCandidates(): Promise<string[]> {
     if (validRootPath(root)) roots.add(root);
   }
 
-  // Obsidian does not index dot-folders, so check the old hidden cache through the adapter.
+  // A visible library file is enough to identify current installations; avoid walking every folder.
+  const visibleCandidates = sortStorageRoots(roots);
+  if (visibleCandidates.length > 0) return visibleCandidates;
+
+  // Older installations may only have a hidden metadata cache, which Obsidian does not index.
   const atlasFolders = app.vault.getAllFolders().filter((folder) =>
     folder.name === 'atlas-vtt' && validRootPath(folder.path),
   );
-  for (const folder of atlasFolders) {
-    const stat = await app.vault.adapter.stat(`${folder.path}/.atlas-data/assets-metadata.json`);
-    if (stat?.type === 'file' && stat.size > 0) roots.add(folder.path);
-  }
-
-  return sortStorageRoots(roots);
-}
-
-/** Empty Atlas folders matter on first run and when a new, empty folder is moved. */
-function findEmptyAtlasFolders(): string[] {
-  if (!app) return [];
-  return sortStorageRoots(app.vault.getAllFolders()
-    .filter((folder) => folder.name === 'atlas-vtt' && validRootPath(folder.path))
-    .map((folder) => folder.path));
+  const legacyRoots = await Promise.all(atlasFolders.map(async (folder) => {
+    const stat = await app!.vault.adapter.stat(`${folder.path}/.atlas-data/assets-metadata.json`);
+    return stat?.type === 'file' && stat.size > 0 ? folder.path : null;
+  }));
+  const legacyCandidates = sortStorageRoots(legacyRoots.filter((root): root is string => root !== null));
+  return legacyCandidates.length > 0
+    ? legacyCandidates
+    : sortStorageRoots(atlasFolders.map((folder) => folder.path));
 }
 
 function manualRoot(): string | null {
@@ -109,8 +107,7 @@ function showStorageWarning(message: string): void {
 
 /** Performs a full discovery scan and applies the normal folder priority. */
 async function discoverStorageRoot(): Promise<string | null> {
-  const candidates = await findStorageCandidates();
-  return candidates[0] ?? findEmptyAtlasFolders()[0] ?? null;
+  return (await findStorageCandidates())[0] ?? null;
 }
 
 /** Uses the current root while it is valid; scans the vault only when that root has gone. */
