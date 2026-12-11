@@ -46,6 +46,8 @@ export const settings = {
   'settings.storage.pathSaved': 'Atlas folder location saved.',
   'settings.storage.pathInvalid': 'Could not use that Atlas folder path.',
   'settings.storage.automaticEnabled': 'Automatic Atlas folder detection enabled.',
+  'settings.storage.refresh': 'Refresh now',
+  'settings.storage.refreshed': 'Atlas storage location refreshed.',
   'settings.storage.mapImageCache': 'Mosaic Canvas cache',
   'settings.storage.mapImageCacheInfo': 'Keeps the tiles of each map on this device, so maps open quickly. Whatever is cleared is built again when a map needs it.',
   'settings.storage.unavailable': 'Unavailable',
