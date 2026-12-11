@@ -59,10 +59,11 @@ function sortStorageRoots(roots: Iterable<string>): string[] {
 
 /** Finds library roots by their data files; no separate marker is required. */
 async function findStorageCandidates(): Promise<string[]> {
-  if (!app) return [];
+  const currentApp = app;
+  if (!currentApp) return [];
   const roots = new Set<string>();
 
-  for (const file of app.vault.getFiles()) {
+  for (const file of currentApp.vault.getFiles()) {
     if (file.name !== 'library.json' && file.name !== 'assets-metadata.json') continue;
     if (file.stat.size === 0) continue;
     const parent = parentOf(file.path);
@@ -77,11 +78,11 @@ async function findStorageCandidates(): Promise<string[]> {
   if (visibleCandidates.length > 0) return visibleCandidates;
 
   // Older installations may only have a hidden metadata cache, which Obsidian does not index.
-  const atlasFolders = app.vault.getAllFolders().filter((folder) =>
+  const atlasFolders = currentApp.vault.getAllFolders().filter((folder) =>
     folder.name === 'atlas-vtt' && validRootPath(folder.path),
   );
   const legacyRoots = await Promise.all(atlasFolders.map(async (folder) => {
-    const stat = await app!.vault.adapter.stat(`${folder.path}/.atlas-data/assets-metadata.json`);
+    const stat = await currentApp.vault.adapter.stat(`${folder.path}/.atlas-data/assets-metadata.json`);
     return stat?.type === 'file' && stat.size > 0 ? folder.path : null;
   }));
   const legacyCandidates = sortStorageRoots(legacyRoots.filter((root): root is string => root !== null));
