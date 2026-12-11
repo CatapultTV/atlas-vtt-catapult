@@ -38,6 +38,7 @@ export const settings = {
   'settings.navigation.fingersToolHint': 'One finger draws, paints and measures, as the pen does. Two fingers pan and zoom.',
   'settings.storage.clear': 'Clear',
   'settings.storage.heading': 'Storage',
+  'settings.storage.atlasHeading': 'Atlas folder',
   'settings.storage.location': 'Atlas folder location',
   'settings.storage.locationHint': 'Enter a path relative to the vault root. Atlas normally finds the correct folder automatically; use this to choose a specific existing Atlas folder. A manual override is saved on this device.',
   'settings.storage.usePath': 'Use path',
