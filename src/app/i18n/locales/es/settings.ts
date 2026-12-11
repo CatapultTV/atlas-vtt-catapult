@@ -38,6 +38,7 @@ export const settings: Translation = {
   'settings.navigation.fingersToolHint': 'Un dedo dibuja, pinta y mide, como el lápiz. Dos dedos desplazan y hacen zoom.',
   'settings.storage.clear': 'Vaciar',
   'settings.storage.heading': 'Almacenamiento',
+  'settings.storage.atlasHeading': 'Carpeta de Atlas',
   'settings.storage.mapImageCache': 'Caché de Mosaic Canvas',
   'settings.storage.mapImageCacheInfo': 'Guarda las teselas de cada mapa en este dispositivo para que los mapas se abran rápido. Lo que se vacíe se vuelve a crear cuando un mapa lo necesite.',
   'settings.storage.unavailable': 'No disponible',
