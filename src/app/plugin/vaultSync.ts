@@ -139,7 +139,7 @@ export function registerVaultSync(plugin: Plugin): void {
 
   plugin.registerEvent(
     app.vault.on('delete', (file) => {
-      if (file instanceof TFile && isAtlasStorageDataPath(file.path)) {
+      if (file instanceof TFolder || (file instanceof TFile && isAtlasStorageDataPath(file.path))) {
         scheduleStorageRefresh();
       }
       if (file instanceof TFile && file.extension === EXTENSION_ATLASMAP) {
@@ -166,7 +166,9 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
-        if (file instanceof TFile && isAtlasStorageDataPath(file.path)) scheduleStorageRefresh();
+        if (file instanceof TFolder || (file instanceof TFile && isAtlasStorageDataPath(file.path))) {
+          scheduleStorageRefresh();
+        }
         if (
           file.path.startsWith(`${ATLAS_VTT_DIR}/`) ||
           isAtlasStorageDataPath(file.path) ||
