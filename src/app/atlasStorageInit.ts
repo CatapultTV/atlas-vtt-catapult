@@ -51,28 +51,45 @@ function parentOf(path: string): string {
 }
 
 /** A valid Atlas library is identified by its actual data, not a separate marker file. */
+function sortStorageRoots(roots: Iterable<string>): string[] {
+  return [...new Set(roots)].sort((a, b) => {
+    const depthDifference = a.split('/').length - b.split('/').length;
+    return depthDifference || a.localeCompare(b);
+  });
+}
+
 async function findStorageCandidates(): Promise<string[]> {
   if (!app) return [];
   const roots = new Set<string>();
 
   for (const file of app.vault.getFiles()) {
-    if ((file.name === 'library.json' || file.name === 'assets-metadata.json') && file.stat.size > 0) {
-      const root = parentOf(file.path);
-      if (validRootPath(root)) roots.add(root);
-    }
+    if (file.name !== 'library.json' && file.name !== 'assets-metadata.json') continue;
+    if (file.stat.size === 0) continue;
+    const parent = parentOf(file.path);
+    const root = file.name === 'assets-metadata.json' && parent.endsWith('/.atlas-data')
+      ? parentOf(parent)
+      : parent;
+    if (validRootPath(root)) roots.add(root);
   }
 
-  // Older installations may only have the hidden metadata cache.
-  for (const folder of app.vault.getAllFolders()) {
-    if (folder.name !== 'atlas-vtt' || !validRootPath(folder.path)) continue;
+  // Obsidian does not index dot-folders, so check the old hidden cache through the adapter.
+  const atlasFolders = app.vault.getAllFolders().filter((folder) =>
+    folder.name === 'atlas-vtt' && validRootPath(folder.path),
+  );
+  for (const folder of atlasFolders) {
     const stat = await app.vault.adapter.stat(`${folder.path}/.atlas-data/assets-metadata.json`);
     if (stat?.type === 'file' && stat.size > 0) roots.add(folder.path);
   }
 
-  return [...roots].sort((a, b) => {
-    const depthDifference = a.split('/').length - b.split('/').length;
-    return depthDifference || a.localeCompare(b);
-  });
+  return sortStorageRoots(roots);
+}
+
+/** Empty Atlas folders matter on first run and when a new, empty folder is moved. */
+function findEmptyAtlasFolders(): string[] {
+  if (!app) return [];
+  return sortStorageRoots(app.vault.getAllFolders()
+    .filter((folder) => folder.name === 'atlas-vtt' && validRootPath(folder.path))
+    .map((folder) => folder.path));
 }
 
 function manualRoot(): string | null {
@@ -90,11 +107,19 @@ function showStorageWarning(message: string): void {
   warningNotice = showNotice(message, 0);
 }
 
-/** Returns the manually selected library when valid, otherwise the best discovered library. */
+/** Uses the current root while it is valid; scans the vault only when that root has gone. */
 async function findExistingStorageRoot(): Promise<string | null> {
   const manual = manualRoot();
   if (manual && await hasStorageData(manual)) return manual;
-  return (await findStorageCandidates())[0] ?? null;
+
+  if (initialized) {
+    if (await hasStorageData(rootPath)) return rootPath;
+    if (!existingInstallation && await app!.vault.adapter.exists(rootPath)) return rootPath;
+  }
+
+  const candidates = await findStorageCandidates();
+  if (candidates.length > 0) return candidates[0]!;
+  return findEmptyAtlasFolders()[0] ?? null;
 }
 
 async function resolveStorage(currentGeneration: number): Promise<boolean> {
@@ -104,9 +129,9 @@ async function resolveStorage(currentGeneration: number): Promise<boolean> {
   if (!isCurrent()) return false;
   if (existingRoot) {
     setRootPath(existingRoot);
-    existingInstallation = true;
+    existingInstallation = await hasStorageData(existingRoot);
     initialized = true;
-    return true;
+    return existingInstallation;
   }
 
   const existed = await app.vault.adapter.exists(DEFAULT_ATLAS_VTT_DIR);
@@ -209,7 +234,7 @@ export async function refreshAtlasStorageLocation(): Promise<boolean> {
     return false;
   }
   setRootPath(existingRoot);
-  existingInstallation = true;
+  existingInstallation = await hasStorageData(existingRoot);
   initialized = true;
   warningNotice?.hide();
   warningNotice = null;
