@@ -11,7 +11,7 @@ import { isLibraryFile } from '../services/library/libraryPaths';
 import { EXTENSION_ATLASMAP, isScenePath } from '../utils/sceneFiles';
 import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
-import { followAtlasStorageRename, isAtlasStorageDataPath, refreshAtlasStorageLocation } from '../atlasStorageInit';
+import { followAtlasStorageRename, isAtlasStorageDataPath, notifyAtlasStorageChanged, refreshAtlasStorageLocation } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -85,10 +85,8 @@ export function registerVaultSync(plugin: Plugin): void {
       if (!(await refreshAtlasStorageLocation())) return;
       if (!storageRootMoved) return;
       storageRootMoved = false;
-      // The Asset Manager reads its index again; open maps reload their scene
-      // from the moved collection folder without closing the view.
-      app.workspace.trigger('atlas-vtt:refresh-assets');
-      await getLoadedAtlasView(app)?.reloadActiveScene(async () => undefined);
+      // Refresh the Asset Manager and reload open maps without closing their views.
+      notifyAtlasStorageChanged();
     };
     runInBackground(refresh(), 'Refreshing Atlas after its storage folder moved');
   }, SETTLE_MS);
