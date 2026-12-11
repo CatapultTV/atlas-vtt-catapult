@@ -38,6 +38,7 @@ export const settings: Translation = {
   'settings.navigation.fingersToolHint': 'Ein Finger zeichnet, malt und misst wie der Stift. Zwei Finger verschieben und zoomen.',
   'settings.storage.clear': 'Leeren',
   'settings.storage.heading': 'Speicher',
+  'settings.storage.atlasHeading': 'Atlas-Ordner',
   'settings.storage.mapImageCache': 'Mosaic-Canvas-Cache',
   'settings.storage.mapImageCacheInfo': 'Bewahrt die Kacheln jeder Karte auf diesem Gerät auf, damit Karten schnell öffnen. Was geleert wird, wird neu erstellt, sobald eine Karte es braucht.',
   'settings.storage.unavailable': 'Nicht verfügbar',
