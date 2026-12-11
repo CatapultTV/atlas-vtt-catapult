@@ -21,6 +21,7 @@ export function atlasStorageSettingsSection(): AtlasSettingSection {
         setting.addButton((button) => {
           button.setButtonText(t('settings.storage.usePath')).onClick(() => {
             void setManualAtlasStorageRoot(path).then(() => {
+              notifyAtlasStorageChanged();
               showNotice(t('settings.storage.pathSaved'));
             }).catch((error: unknown) => {
               showNotice(error instanceof Error ? error.message : t('settings.storage.pathInvalid'));
@@ -45,6 +46,7 @@ export function atlasStorageSettingsSection(): AtlasSettingSection {
           button.setButtonText(t('settings.storage.automatic')).onClick(() => {
             void useAutomaticAtlasStorage().then(() => {
               path = getAtlasStorageRoot();
+              notifyAtlasStorageChanged();
               if (input) input.value = path;
               showNotice(t('settings.storage.automaticEnabled'));
             }).catch(() => showNotice(t('settings.storage.pathInvalid')));
