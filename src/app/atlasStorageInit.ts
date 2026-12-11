@@ -86,9 +86,8 @@ async function findStorageCandidates(): Promise<string[]> {
     return stat?.type === 'file' && stat.size > 0 ? folder.path : null;
   }));
   const legacyCandidates = sortStorageRoots(legacyRoots.filter((root): root is string => root !== null));
-  return legacyCandidates.length > 0
-    ? legacyCandidates
-    : sortStorageRoots(atlasFolders.map((folder) => folder.path));
+  if (legacyCandidates.length > 0) return legacyCandidates;
+  return existingInstallation ? [] : sortStorageRoots(atlasFolders.map((folder) => folder.path));
 }
 
 function manualRoot(): string | null {
@@ -237,13 +236,12 @@ export async function useAutomaticAtlasStorage(): Promise<void> {
   app.saveLocalStorage(MANUAL_ROOT_KEY, null);
   const discoveredRoot = await discoverStorageRoot();
   if (!discoveredRoot) {
-    existingInstallation = false;
     initialized = false;
     showStorageWarning(t('storage.missing'));
     throw new Error('No Atlas library could be found in the vault');
   }
   setRootPath(discoveredRoot);
-  existingInstallation = await hasStorageData(discoveredRoot);
+  existingInstallation = existingInstallation || await hasStorageData(discoveredRoot);
   initialized = true;
   warningNotice?.hide();
   warningNotice = null;
@@ -254,13 +252,12 @@ export async function refreshAtlasStorageLocation(): Promise<boolean> {
   if (!app) return false;
   const existingRoot = await findExistingStorageRoot();
   if (!existingRoot) {
-    existingInstallation = false;
     initialized = false;
     showStorageWarning(t('storage.missing'));
     return false;
   }
   setRootPath(existingRoot);
-  existingInstallation = await hasStorageData(existingRoot);
+  existingInstallation = existingInstallation || await hasStorageData(existingRoot);
   initialized = true;
   warningNotice?.hide();
   warningNotice = null;
