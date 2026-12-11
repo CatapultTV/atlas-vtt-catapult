@@ -50,7 +50,6 @@ function parentOf(path: string): string {
   return slash < 0 ? '' : path.slice(0, slash);
 }
 
-/** A valid Atlas library is identified by its actual data, not a separate marker file. */
 function sortStorageRoots(roots: Iterable<string>): string[] {
   return [...new Set(roots)].sort((a, b) => {
     const depthDifference = a.split('/').length - b.split('/').length;
@@ -58,6 +57,7 @@ function sortStorageRoots(roots: Iterable<string>): string[] {
   });
 }
 
+/** Finds library roots by their data files; no separate marker is required. */
 async function findStorageCandidates(): Promise<string[]> {
   if (!app) return [];
   const roots = new Set<string>();
@@ -113,6 +113,12 @@ async function findExistingStorageRoot(): Promise<string | null> {
   if (!currentApp) return null;
   const manual = manualRoot();
   if (manual && await hasStorageData(manual)) return manual;
+
+  // Most installations still use the default folder; avoid scanning the whole vault in that case.
+  if (!initialized && await hasStorageData(DEFAULT_ATLAS_VTT_DIR)) {
+    if (manual) currentApp.saveLocalStorage(MANUAL_ROOT_KEY, DEFAULT_ATLAS_VTT_DIR);
+    return DEFAULT_ATLAS_VTT_DIR;
+  }
 
   if (initialized) {
     if (await hasStorageData(rootPath)) {
