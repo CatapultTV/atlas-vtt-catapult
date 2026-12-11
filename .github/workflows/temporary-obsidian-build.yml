@@ -32,8 +32,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Fetch beta baseline
+        run: git fetch --no-tags --depth=1 origin beta:refs/remotes/origin/beta
+
       - name: Run project checks
-        run: npm run check
+        run: ATLAS_BASE=origin/beta npm run check
 
       - name: Build Atlas
         run: npm run build:ci
