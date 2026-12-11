@@ -252,6 +252,10 @@ export async function refreshAtlasStorageLocation(): Promise<boolean> {
   if (!app) return false;
   const existingRoot = await findExistingStorageRoot();
   if (!existingRoot) {
+    // A moved or externally synced installation can be temporarily absent while
+    // Obsidian is still applying the folder move. Keep its last known location:
+    // clearing initialization here would let a later startup create a new root.
+    if (existingInstallation) return false;
     initialized = false;
     showStorageWarning(t('storage.missing'));
     return false;
