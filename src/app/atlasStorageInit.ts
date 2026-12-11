@@ -279,6 +279,12 @@ export function followAtlasStorageRename(oldPath: string, newPath: string): bool
   return true;
 }
 
+/** Notifies already-open Atlas interfaces that storage has been re-resolved. */
+export function notifyAtlasStorageChanged(): void {
+  app?.workspace.trigger('atlas-vtt:refresh-assets');
+  app?.workspace.trigger('atlas-vtt:storage-location-changed');
+}
+
 /** Cancels any startup continuation when Atlas unloads. */
 export function cancelAtlasStorageInitialization(): void {
   generation++;
