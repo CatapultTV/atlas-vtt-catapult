@@ -33,9 +33,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run project checks
-        run: ATLAS_BASE=origin/beta npm run check
-
+      # Build and publish the test plugin even if the separate project checks fail.
       - name: Build Atlas
         run: npm run build:ci
 
@@ -43,13 +41,13 @@ jobs:
         run: |
           mkdir -p obsidian-plugin
           cp dist/main.js obsidian-plugin/main.js
-          cp dist/styles.css obsidian-plugin/styles.css
+          cp dist/styles.css obsidian-plugin/style.css
           cp manifest.json obsidian-plugin/manifest.json
 
       - name: Verify Obsidian plugin files
         run: |
           test -s obsidian-plugin/main.js
-          test -s obsidian-plugin/styles.css
+          test -s obsidian-plugin/style.css
           test -s obsidian-plugin/manifest.json
 
       - name: Upload Obsidian plugin folder
@@ -59,3 +57,6 @@ jobs:
           path: obsidian-plugin/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Run project checks
+        run: ATLAS_BASE=origin/beta npm run check
