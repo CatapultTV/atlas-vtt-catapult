@@ -1,4 +1,4 @@
-import { getAtlasStorageRoot, setManualAtlasStorageRoot, useAutomaticAtlasStorage } from '../atlasStorageInit';
+import { getAtlasStorageRoot, notifyAtlasStorageChanged, refreshAtlasStorageLocation, setManualAtlasStorageRoot, useAutomaticAtlasStorage } from '../atlasStorageInit';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
 import type { AtlasSettingSection } from './settingSections';
@@ -25,6 +25,19 @@ export function atlasStorageSettingsSection(): AtlasSettingSection {
             }).catch((error: unknown) => {
               showNotice(error instanceof Error ? error.message : t('settings.storage.pathInvalid'));
               input?.focus();
+            });
+          });
+        });
+        setting.addButton((button) => {
+          button.setButtonText(t('settings.storage.refresh')).onClick(() => {
+            void refreshAtlasStorageLocation().then((found) => {
+              if (!found) throw new Error(t('settings.storage.pathInvalid'));
+              path = getAtlasStorageRoot();
+              if (input) input.value = path;
+              notifyAtlasStorageChanged();
+              showNotice(t('settings.storage.refreshed'));
+            }).catch((error: unknown) => {
+              showNotice(error instanceof Error ? error.message : t('settings.storage.pathInvalid'));
             });
           });
         });
