@@ -7,7 +7,7 @@ import type { AtlasSettingSection } from './settingSections';
 /** The storage folder can be discovered automatically or pinned to a vault-relative path. */
 export function atlasStorageSettingsSection(): AtlasSettingSection {
   return {
-    heading: t('settings.storage.heading'),
+    heading: t('settings.storage.atlasHeading'),
     rows: [{
       name: t('settings.storage.location'),
       desc: t('settings.storage.locationHint'),
