@@ -12,8 +12,6 @@ vi.mock('../../src/app/plugin/atlasLeaves', () => ({
 }));
 
 const ROOT = 'atlas-vtt';
-const MARKER = JSON.stringify({ format: 'atlas-vtt-storage', version: 1 });
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
@@ -24,10 +22,9 @@ afterEach(() => {
 });
 
 describe('Atlas storage folder move events', () => {
-  it('recovers an external move from marker delete/create events even while the old folder remains', async () => {
+  it('recovers an external move from library delete/create events after the old folder disappears', async () => {
     const vault = createInMemoryApp({
       files: {
-        [`${ROOT}/atlas-vtt-storage.json`]: MARKER,
         [`${ROOT}/library.json`]: '{}',
       },
     });
@@ -42,27 +39,25 @@ describe('Atlas storage folder move events', () => {
     } as never);
 
     const movedRoot = 'Worlds/Current Campaign/Atlas Data';
-    const newMarker = `${movedRoot}/atlas-vtt-storage.json`;
-    await vault.app.vault.adapter.write(newMarker, MARKER);
-    await vault.app.vault.adapter.write(`${movedRoot}/library.json`, '{}');
-    vault.emit('create', new TFile(newMarker));
+    const newLibrary = `${movedRoot}/library.json`;
+    await vault.app.vault.adapter.write(newLibrary, '{}');
+    vault.emit('create', new TFile(newLibrary));
 
     // Both markers exist briefly; Atlas must not choose the copy yet.
     await Promise.resolve();
     expect(getAtlasStorageRoot()).toBe(ROOT);
 
-    await vault.app.vault.adapter.remove(`${ROOT}/atlas-vtt-storage.json`);
     await vault.app.vault.adapter.remove(`${ROOT}/library.json`);
-    vault.emit('delete', new TFile(`${ROOT}/atlas-vtt-storage.json`));
+    vault.emit('delete', new TFile(`${ROOT}/library.json`));
+    await vi.advanceTimersByTimeAsync(1000);
 
-    await vi.waitFor(() => expect(getAtlasStorageRoot()).toBe(movedRoot));
+    expect(getAtlasStorageRoot()).toBe(movedRoot);
     expect(await vault.app.vault.adapter.exists(ROOT)).toBe(true);
   });
 
   it('follows an Obsidian folder rename and schedules the vault reconciliation', async () => {
     const vault = createInMemoryApp({
       files: {
-        [`${ROOT}/atlas-vtt-storage.json`]: MARKER,
         [`${ROOT}/library.json`]: '{}',
       },
     });
