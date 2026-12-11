@@ -3,7 +3,7 @@ import { isAssetMetadata } from './assetMetadataGuards';
 import type { TokenAsset } from './AssetService';
 import { getDataFilePath } from '../utils/dataFileMigration';
 import { t } from '../i18n';
-import { ATLAS_VTT_DIR } from './assetPaths';
+import { getAtlasStorageRoot } from '../atlasStorageInit';
 
 export class AssetRegistrationUncertainError extends Error {
   constructor() {
@@ -15,7 +15,7 @@ export class AssetRegistrationUncertainError extends Error {
 /** A failed legacy mirror write does not undo a successful authoritative save. */
 export async function wasTokenRegistrationSaved(app: App, token: TokenAsset): Promise<boolean> {
   try {
-    const legacy = `${ATLAS_VTT_DIR}/assets-metadata.json`;
+    const legacy = `${getAtlasStorageRoot()}/assets-metadata.json`;
     const primary = getDataFilePath(legacy);
     const path = await app.vault.adapter.exists(primary) ? primary : legacy;
     if (!await app.vault.adapter.exists(path)) return false;
