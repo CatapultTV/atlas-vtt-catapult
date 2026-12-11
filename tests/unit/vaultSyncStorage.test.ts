@@ -43,7 +43,7 @@ describe('Atlas storage folder move events', () => {
     await vault.app.vault.adapter.write(newLibrary, '{}');
     vault.emit('create', new TFile(newLibrary));
 
-    // Both markers exist briefly; Atlas must not choose the copy yet.
+    // Both library files exist briefly; Atlas waits until the old copy disappears.
     await Promise.resolve();
     expect(getAtlasStorageRoot()).toBe(ROOT);
 
