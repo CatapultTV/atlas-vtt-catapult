@@ -22,6 +22,7 @@ export const settings = {
   "settings.navigation.trackpadHint": "Scorri con due dita per spostare la mappa. Pizzica per regolare lo zoom. Puoi anche tenere premuto il pulsante destro e trascinare.",
   "settings.storage.clear": "Svuota",
   "settings.storage.heading": "Archiviazione",
+  'settings.storage.atlasHeading': 'Cartella Atlas',
   "settings.storage.mapImageCacheInfo": "Conserva le porzioni delle mappe su questo dispositivo per aprirle rapidamente. I contenuti rimossi vengono ricreati quando servono a una mappa.",
   "settings.storage.unavailable": "Non disponibile",
   "settings.support.discord": "Community Discord",
