@@ -55,6 +55,30 @@ describe('Atlas storage folder move events', () => {
     expect(await vault.app.vault.adapter.exists(ROOT)).toBe(true);
   });
 
+  it('does not reuse the empty old folder while a sync move is between delete and create', async () => {
+    const vault = createInMemoryApp({ files: { `${ROOT}/library.json`: '{}' } });
+    expect(await initializeAtlasStorage(vault.app)).toBe(true);
+    await AssetService.getInstance(vault.app).initialize();
+    registerVaultSync({
+      app: vault.app,
+      register: vi.fn(),
+      registerEvent: vi.fn(),
+    } as never);
+
+    await vault.app.vault.adapter.remove(`${ROOT}/library.json`);
+    vault.emit('delete', new TFile(`${ROOT}/library.json`));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getAtlasStorageRoot()).toBe(ROOT);
+
+    const movedRoot = 'Worlds/Current Campaign/Atlas Data';
+    const newLibrary = `${movedRoot}/library.json`;
+    await vault.app.vault.adapter.write(newLibrary, '{}');
+    vault.emit('create', new TFile(newLibrary));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getAtlasStorageRoot()).toBe(movedRoot);
+  });
+
   it('follows an Obsidian folder rename and schedules the vault reconciliation', async () => {
     const vault = createInMemoryApp({
       files: {
