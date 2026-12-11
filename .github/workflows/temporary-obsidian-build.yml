@@ -33,28 +33,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Build and publish the test plugin even if the separate project checks fail.
       - name: Build Atlas
         run: npm run build:ci
 
+      # Keep generated Obsidian files outside the repository so project lint
+      # does not mistake the bundled JavaScript for a source file.
       - name: Prepare Obsidian plugin folder
         run: |
-          mkdir -p obsidian-plugin
-          cp dist/main.js obsidian-plugin/main.js
-          cp dist/styles.css obsidian-plugin/style.css
-          cp manifest.json obsidian-plugin/manifest.json
+          mkdir -p "$RUNNER_TEMP/obsidian-plugin"
+          cp dist/main.js "$RUNNER_TEMP/obsidian-plugin/main.js"
+          cp dist/styles.css "$RUNNER_TEMP/obsidian-plugin/style.css"
+          cp manifest.json "$RUNNER_TEMP/obsidian-plugin/manifest.json"
 
       - name: Verify Obsidian plugin files
         run: |
-          test -s obsidian-plugin/main.js
-          test -s obsidian-plugin/style.css
-          test -s obsidian-plugin/manifest.json
+          test -s "$RUNNER_TEMP/obsidian-plugin/main.js"
+          test -s "$RUNNER_TEMP/obsidian-plugin/style.css"
+          test -s "$RUNNER_TEMP/obsidian-plugin/manifest.json"
 
       - name: Upload Obsidian plugin folder
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: atlas-vtt-obsidian-test
-          path: obsidian-plugin/
+          path: ${{ runner.temp }}/obsidian-plugin/
           if-no-files-found: error
           retention-days: 7
 
