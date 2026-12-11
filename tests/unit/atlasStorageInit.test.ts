@@ -18,6 +18,7 @@ describe('Atlas storage discovery', () => {
 
     expect(await storage.initializeAtlasStorage(vault.app)).toBe(true);
     expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
+    expect(vault.app.vault.getFiles).not.toHaveBeenCalled();
     expect(vault.files.has('atlas-vtt/atlas-vtt-storage.json')).toBe(false);
   });
 
