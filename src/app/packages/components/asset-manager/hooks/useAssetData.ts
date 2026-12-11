@@ -249,8 +249,8 @@ export function useAssetData(
   const refreshFromDisk = useCallback(async (): Promise<void> => {
     if (!assetService) return;
     await assetService.refreshMetadata();
-    await latestShowLoaded.current();
-  }, [assetService]);
+    await Promise.all([latestShowLoaded.current(), loadFoldersForActiveTab()]);
+  }, [assetService, loadFoldersForActiveTab]);
 
   // Once the window has opened: run in the commit that mounts it, reading the library held its first frame up by 10
   // to 15 ms, and what it changes renders the window again while it animates in.
