@@ -24,7 +24,7 @@ export function setLibraryStorageRoot(root: string): void {
 export const collectionFilePath = (collectionId: string): string => collectionFolderPath(collectionId) + '/' + COLLECTION_FILE;
 export const installFilePath = (collectionId: string): string => collectionFolderPath(collectionId) + '/' + INSTALL_FILE;
 
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const collectionFilePattern = (): RegExp =>
   new RegExp('^' + escapeRegExp(COLLECTIONS_DIR) + '/([^/]+)/collection\\.json$');
 
