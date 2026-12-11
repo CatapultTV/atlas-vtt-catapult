@@ -26,7 +26,7 @@ import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
 import { LEGACY_INDEX_FILE, LIBRARY_FILE, recordFilePath } from './library/libraryPaths';
 import { isKnownAssetType, isPayloadUnread, serializeRecord } from './library/recordFile';
-import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './library/libraryState';
+import { assetKey, libraryClock, parseLibraryState } from './library/libraryState';
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
