@@ -1,4 +1,3 @@
-import { Setting } from 'obsidian';
 import { getAtlasStorageRoot, setManualAtlasStorageRoot, useAutomaticAtlasStorage } from '../atlasStorageInit';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
