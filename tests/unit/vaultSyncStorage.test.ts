@@ -56,7 +56,7 @@ describe('Atlas storage folder move events', () => {
   });
 
   it('does not reuse the empty old folder while a sync move is between delete and create', async () => {
-    const vault = createInMemoryApp({ files: { `${ROOT}/library.json`: '{}' } });
+    const vault = createInMemoryApp({ files: { [`${ROOT}/library.json`]: '{}' } });
     expect(await initializeAtlasStorage(vault.app)).toBe(true);
     await AssetService.getInstance(vault.app).initialize();
     registerVaultSync({
