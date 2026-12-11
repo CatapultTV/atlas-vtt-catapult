@@ -569,7 +569,7 @@ export class AssetService {
       let failure: Error | null = null;
       const storageReady = await refreshAtlasStorageLocation();
       const storageRoot = getAtlasStorageRoot();
-      if (!storageReady && persistFiles) failure = new Error('Atlas storage marker is missing; changes were not saved');
+      if (!storageReady && persistFiles) failure = new Error('Atlas storage folder could not be located; changes were not saved');
       try {
         if (persistFiles && storageReady) await this.library.persist(snapshot);
       } catch (error) {
