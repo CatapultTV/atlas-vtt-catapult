@@ -14,7 +14,7 @@ export class DataFileMigration {
     
     private get migrations(): MigrationMapping[] {
         const root = ATLAS_VTT_DIR;
-        const escapedRoot = root.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+        const escapedRoot = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const collectionPrefix = '^' + escapedRoot + '/collections/';
         const hiddenPrefix = root + '/.atlas-data/';
         return [
@@ -220,7 +220,7 @@ export function mapThumbnailPath(mapPath: string): string {
  */
 export function getDataFilePath(originalPath: string): string {
     const root = ATLAS_VTT_DIR;
-    const escapedRoot = root.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+    const escapedRoot = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const hiddenPrefix = root + '/.atlas-data/';
     if (originalPath === root + '/settings.json') return hiddenPrefix + 'settings.json';
     if (originalPath === root + '/global-soundboard.json') return hiddenPrefix + 'global-soundboard.json';
