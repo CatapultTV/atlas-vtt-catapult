@@ -89,6 +89,18 @@ describe('Atlas storage discovery', () => {
     expect(vault.localStorage.get('atlas-vtt:manual-storage-root')).toBe('Campaign/Atlas Data');
   });
 
+  it('updates a stale manual path after an externally moved folder is rediscovered', async () => {
+    const vault = createInMemoryApp({ files: { 'atlas-vtt/library.json': '{}' } });
+    const storage = await loadStorage();
+    await storage.initializeAtlasStorage(vault.app);
+    await storage.setManualAtlasStorageRoot('atlas-vtt');
+    await vault.app.vault.adapter.rename('atlas-vtt', 'Campaign/atlas-vtt');
+
+    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe('Campaign/atlas-vtt');
+    expect(vault.localStorage.get('atlas-vtt:manual-storage-root')).toBe('Campaign/atlas-vtt');
+  });
+
   it('cancels startup while waiting for Obsidian layout readiness', async () => {
     const vault = createInMemoryApp();
     vault.app.workspace.layoutReady = false;
