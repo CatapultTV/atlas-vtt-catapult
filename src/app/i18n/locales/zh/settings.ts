@@ -22,6 +22,7 @@ export const settings: Translation = {
   'settings.navigation.trackpadHint': '双指滑动平移地图。双指捏合缩放。右键拖动也可以平移。',
   'settings.storage.clear': '清除',
   'settings.storage.heading': '存储',
+  'settings.storage.atlasHeading': 'Atlas 文件夹',
   'settings.storage.mapImageCache': '地图图片缓存',
   'settings.storage.mapImageCacheInfo': '在这台设备上保留每张地图的切片，使地图打开更快。清除的内容会在地图需要时重新生成。',
   'settings.storage.unavailable': '不可用',
