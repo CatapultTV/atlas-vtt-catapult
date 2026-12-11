@@ -62,6 +62,9 @@ export function registerVaultSync(plugin: Plugin): void {
   const deleted = new Set<string>();
   const deletedMaps = new Set<string>();
   const check = async (): Promise<void> => {
+    // Resolve a moved storage root before reconciliation can create collection
+    // folders. A temporary sync gap must not be treated as a missing installation.
+    if (!(await refreshAtlasStorageLocation())) return;
     const seen = new Set(deleted);
     const maps = [...deletedMaps];
     deleted.clear();
@@ -76,10 +79,19 @@ export function registerVaultSync(plugin: Plugin): void {
     }
   };
   const scheduleCheck = debounce(() => runInBackground(check(), 'Checking Atlas files against the vault'), SETTLE_MS, true);
-  const scheduleStorageRefresh = debounce(
-    () => runInBackground(refreshAtlasStorageLocation(), 'Resolving Atlas storage location'),
-    SETTLE_MS,
-  );
+  let storageRootMoved = false;
+  const scheduleStorageRefresh = debounce(() => {
+    const refresh = async (): Promise<void> => {
+      if (!(await refreshAtlasStorageLocation())) return;
+      if (!storageRootMoved) return;
+      storageRootMoved = false;
+      // The Asset Manager reads its index again; open maps reload their scene
+      // from the moved collection folder without closing the view.
+      app.workspace.trigger('atlas-vtt:refresh-assets');
+      await getLoadedAtlasView(app)?.reloadActiveScene(async () => undefined);
+    };
+    runInBackground(refresh(), 'Refreshing Atlas after its storage folder moved');
+  }, SETTLE_MS);
   plugin.register(() => scheduleCheck.cancel());
   plugin.register(() => scheduleStorageRefresh.cancel());
   plugin.register(() => assets.cancelScheduledChecks());
@@ -115,7 +127,10 @@ export function registerVaultSync(plugin: Plugin): void {
 
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
-      followAtlasStorageRename(oldPath, file.path);
+      if (file instanceof TFolder && followAtlasStorageRename(oldPath, file.path)) {
+        storageRootMoved = true;
+        scheduleStorageRefresh();
+      }
       if (file instanceof TFile && (isAtlasStorageDataPath(file.path) || isAtlasStorageDataPath(oldPath))) {
         scheduleStorageRefresh();
       }
