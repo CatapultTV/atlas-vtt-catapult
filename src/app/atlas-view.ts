@@ -255,6 +255,13 @@ export class AtlasView extends FileView {
     // `keepAtlasInMainWindow` closes it and opens its scenes in the main window.
     if (!inMainWindow(this.app.workspace, this.leaf)) return;
 
+    this.registerEvent(this.app.workspace.on('atlas-vtt:storage-location-changed', () => {
+      runInBackground(
+        this.reloadActiveScene(async () => undefined),
+        'Refreshing the open map after Atlas storage moved',
+      );
+    }));
+
     // A player window whose map view closed shows players the presented scene again once this view loads it
     this.stopFollowingPresentedScene?.();
     this.stopFollowingPresentedScene = followPresentedScene(this.app, this);
