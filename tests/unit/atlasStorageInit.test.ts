@@ -101,6 +101,29 @@ describe('Atlas storage discovery', () => {
     expect(storage.isAtlasStorageInitialized()).toBe(false);
   });
 
+  it('keeps an empty first-run folder valid without rescanning the vault on refresh', async () => {
+    const vault = createInMemoryApp();
+    const storage = await loadStorage();
+
+    expect(await storage.initializeAtlasStorage(vault.app)).toBe(false);
+    const scansAfterInitialization = vi.mocked(vault.app.vault.getFiles).mock.calls.length;
+
+    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
+    expect(vi.mocked(vault.app.vault.getFiles).mock.calls).toHaveLength(scansAfterInitialization);
+    expect(storage.getAtlasStorageRoot()).toBe(DEFAULT_ROOT);
+  });
+
+  it('rediscovers the library after its folder is moved outside Obsidian', async () => {
+    const vault = createInMemoryApp({ files: { 'atlas-vtt/library.json': '{}' } });
+    const storage = await loadStorage();
+
+    await storage.initializeAtlasStorage(vault.app);
+    await vault.app.vault.adapter.rename('atlas-vtt', 'Campaign/atlas-vtt');
+
+    expect(await storage.refreshAtlasStorageLocation()).toBe(true);
+    expect(storage.getAtlasStorageRoot()).toBe('Campaign/atlas-vtt');
+  });
+
   it('creates the default folder only when no Atlas library can be discovered', async () => {
     const vault = createInMemoryApp();
     const storage = await loadStorage();
