@@ -62,6 +62,7 @@ export const settings: Translation = {
   'settings.maps.heading': 'Карты',
   'settings.storage.clear': 'Очистить',
   'settings.storage.heading': 'Данные на устройстве',
+  'settings.storage.atlasHeading': 'Папка Atlas',
   'settings.storage.mapImageCache': 'Кэш изображений карт',
   'settings.storage.mapImageCacheInfo': 'Хранит фрагменты каждой карты на этом устройстве, чтобы карты открывались быстро. Всё очищенное строится заново, когда понадобится карте.',
   'settings.storage.unavailable': 'Недоступно',
