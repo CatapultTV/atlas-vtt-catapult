@@ -6,7 +6,11 @@ import { ATLAS_VTT_DIR } from '../services/assetPaths';
 /** Where encounter thumbnails are written; Atlas removes only files of this folder. */
 export const ENCOUNTER_THUMBNAIL_DIR = `${ATLAS_VTT_DIR}/assets/encounter-thumbnails`;
 
-const FOLDER_IN_URL = `/${ENCOUNTER_THUMBNAIL_DIR}/`;
+let folderInUrl = `/${ENCOUNTER_THUMBNAIL_DIR}/`;
+onAtlasStoragePathChange((path) => {
+  ENCOUNTER_THUMBNAIL_DIR = `${path}/assets/encounter-thumbnails`;
+  folderInUrl = `/${ENCOUNTER_THUMBNAIL_DIR}/`;
+});
 
 /**
  * The vault path of the thumbnail an encounter's `thumbnailUrl` names, or null for one outside
