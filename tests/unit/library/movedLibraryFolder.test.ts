@@ -20,7 +20,6 @@ vi.mock('../../../src/app/ui/notice', () => ({ showNotice: vi.fn() }));
 
 const ROOT = 'atlas-vtt';
 const AWAY = 'Games/atlas-vtt';
-const COLLECTION = `${ROOT}/collections/Fen`;
 const MAP_IMAGE = `${ROOT}/assets/cave.webp`;
 const ART = `${COLLECTION}/tokens/hag.webp`;
 const SCENE = `${COLLECTION}/scenes/Cave.atlasmap`;
@@ -90,12 +89,6 @@ async function moveInObsidian(vault: InMemoryApp, from: string, to: string): Pro
   await settled();
 }
 
-function filesBelow(vault: InMemoryApp, folder: string): Record<string, string> {
-  return Object.fromEntries([...vault.files]
-    .filter(([path]) => path.startsWith(`${folder}/`))
-    .map(([path, content]): [string, string] => [path.slice(folder.length + 1), content])
-    .sort(([a], [b]) => a.localeCompare(b)));
-}
 
 async function assetsAt(device: Device): Promise<Asset[]> {
   return structuredClone(await device.assets.getAssets());
