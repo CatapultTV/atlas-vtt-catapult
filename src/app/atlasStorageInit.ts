@@ -18,7 +18,7 @@ async function ensureStorageFolder(app: App): Promise<void> {
 
 /** Whether the configured storage root currently exists as a folder in the vault. */
 export async function hasAtlasStorage(app: App): Promise<boolean> {
-  return app.vault.getFolderByPath(ATLAS_VTT_DIR) !== null || await app.vault.adapter.exists(ATLAS_VTT_DIR);
+  return app.vault.getFolderByPath(ATLAS_VTT_DIR) !== null || (await app.vault.adapter.stat(ATLAS_VTT_DIR))?.type === 'folder';
 }
 
 /**
@@ -46,7 +46,7 @@ async function initializeAtlasStorageOnce(app: App): Promise<boolean> {
 
   if (savedPath) {
     setAtlasStoragePath(savedPath);
-    if (app.vault.getFolderByPath(savedPath) || await app.vault.adapter.exists(savedPath)) return true;
+    if (app.vault.getFolderByPath(savedPath) || (await app.vault.adapter.stat(savedPath))?.type === 'folder') return true;
   }
 
   const folders = app.vault.getAllLoadedFiles().filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt');
