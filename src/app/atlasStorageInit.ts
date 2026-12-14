@@ -14,6 +14,8 @@ async function ensureStorageFolder(app: App): Promise<void> {
     current = current ? `${current}/${segment}` : segment;
     await ensureFolder(app, current);
   }
+  await ensureFolder(app, `${ATLAS_VTT_DIR}/assets`);
+  await ensureFolder(app, `${ATLAS_VTT_DIR}/collections`);
 }
 
 /** Whether the configured storage root currently exists as a folder in the vault. */
