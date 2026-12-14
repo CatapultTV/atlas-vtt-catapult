@@ -1,13 +1,14 @@
 import type { App } from 'obsidian';
 import { t } from '../i18n';
 import { ensureFolder, isPathTaken } from '../plugin/vaultFolders';
-import { ATLAS_VTT_DIR, INVALID_NAME_CHARACTERS } from '../services/assetPaths';
+import { ATLAS_VTT_DIR, INVALID_NAME_CHARACTERS, onAtlasStoragePathChange } from '../services/assetPaths';
 import { freePathIn } from '../services/collectionBundle/pathRemap';
 import { showNotice, showNoticeWithAction } from '../ui/notice';
 import { isDesktopApp } from './desktopOnly';
 
 /** Where a tablet keeps the files Atlas hands the user: a visible folder of the vault, which no asset is read from. */
-export const EXPORTS_FOLDER = `${ATLAS_VTT_DIR}/exports`;
+export let EXPORTS_FOLDER = `${ATLAS_VTT_DIR}/exports`;
+onAtlasStoragePathChange((path) => { EXPORTS_FOLDER = `${path}/exports`; });
 
 /** How long the notice that names the saved file stays: time to read it and reach Share. */
 const SAVED_NOTICE_MS = 15_000;
