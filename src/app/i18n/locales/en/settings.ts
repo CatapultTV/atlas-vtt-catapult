@@ -78,7 +78,6 @@ export const settings = {
   'settings.updates.update': 'Update',
   'settings.updates.viewChangelog': 'View changelog',
   'settings.updates.whatsNew': 'What\'s new',
-  'settings.storage.heading': 'Atlas storage',
   'settings.storage.path': 'Atlas folder path',
   'settings.storage.pathDesc': 'Only use this if Atlas could not find your moved atlas-vtt folder automatically. Enter its vault-relative path, including the atlas-vtt folder name.',
   'settings.storage.usePath': 'Use folder',
