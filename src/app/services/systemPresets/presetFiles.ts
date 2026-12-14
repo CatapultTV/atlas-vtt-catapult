@@ -4,7 +4,7 @@
  * inside it is the preset's identity, never the path.
  */
 
-import { ATLAS_VTT_DIR } from '../assetPaths';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../assetPaths';
 import { BUILT_IN_ID_PREFIX } from '../../types/systemPresetTypes';
 import {
   freeRecordPath,
@@ -22,13 +22,14 @@ export { isWithin } from '../vaultRecords/recordFolder';
 /** A user preset as stored, with every field a newer Atlas may have added. */
 export type StoredPreset = StoredRecord;
 
-export const SYSTEM_PRESET_FOLDER = `${ATLAS_VTT_DIR}/system-presets`;
+export let SYSTEM_PRESET_FOLDER = `${ATLAS_VTT_DIR}/system-presets`;
+onAtlasStoragePathChange((path) => { SYSTEM_PRESET_FOLDER = `${path}/system-presets`; });
 export const PRESET_FILE_EXTENSION = 'json';
 /** The format of a preset file; a later one keeps its own number when this Atlas writes it. */
 export const PRESET_FILE_FORMAT = 1;
 
 export const PRESET_FOLDER_SPEC: RecordFolderSpec = {
-  folder: SYSTEM_PRESET_FOLDER,
+  get folder() { return SYSTEM_PRESET_FOLDER; },
   format: PRESET_FILE_FORMAT,
   fallbackName: 'System preset',
   reservedIdPrefix: BUILT_IN_ID_PREFIX,
