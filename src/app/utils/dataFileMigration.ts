@@ -2,6 +2,9 @@ import { App, TFile } from 'obsidian';
 import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
+const regexSpecialCharacters = '.+?^${}()|[]' + String.fromCharCode(92);
+const escapeRegex = (value: string): string => [...value].map((char) => regexSpecialCharacters.includes(char) ? String.fromCharCode(92) + char : char).join('');
+const atlasPattern = (suffix: string): RegExp => new RegExp(`^${escapeRegex(ATLAS_VTT_DIR)}/${suffix}$`);
 
 export interface MigrationMapping {
     oldPath: string | RegExp;
