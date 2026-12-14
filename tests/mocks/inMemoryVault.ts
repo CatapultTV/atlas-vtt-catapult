@@ -181,6 +181,10 @@ export function createInMemoryApp(seed: InMemoryVaultSeed = {}): InMemoryApp {
     }),
     offref: vi.fn((ref: { name: string; callback: (...args: unknown[]) => void }) => { handlers.delete(ref); }),
     getFiles: vi.fn(() => Array.from(files.keys()).filter((path) => !isHiddenPath(path)).map(fileAt)),
+    getAllLoadedFiles: vi.fn(() => [
+      ...[...folders].filter((path) => !isHiddenPath(path)).map(folderAt),
+      ...[...files.keys()].filter((path) => !isHiddenPath(path)).map(fileAt),
+    ]),
     getMarkdownFiles: vi.fn(() => Array.from(files.keys()).filter((path) => path.endsWith('.md') && !isHiddenPath(path)).map(fileAt)),
     getAbstractFileByPath: vi.fn((path: string): TAbstractFile | null => {
       if (isHiddenPath(path)) return null;
