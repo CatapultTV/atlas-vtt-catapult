@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import { ensureAdapterFolder } from '../../plugin/vaultFolders';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../../services/assetPaths';
 import { ATLAS_VTT_DIR } from '../../services/assetPaths';
 
 const DATA_FOLDER = `${ATLAS_VTT_DIR}/.atlas-data`;
@@ -7,9 +8,9 @@ const DATA_FOLDER = `${ATLAS_VTT_DIR}/.atlas-data`;
  * Online play's settings, the running table with its secret, and that table's log. They are facts
  * of this device, so they live in the folder no sync tool carries and never in the plugin's data.
  */
-const DATA_PATH = `${DATA_FOLDER}/online.json`;
+const DATA_PATH = dataPath;
 /** A data file that could not be read is kept here, since the next save writes a new one. */
-const UNREADABLE_PATH = `${DATA_FOLDER}/online.unreadable.json`;
+const UNREADABLE_PATH = unreadablePath;
 
 /** Where online play keeps its data on this device. */
 export interface OnlineDataFile {
@@ -33,7 +34,7 @@ export function onlineDataFile(app: App): OnlineDataFile {
       }
     },
     write: async (data) => {
-      await ensureAdapterFolder(app, DATA_FOLDER);
+      await ensureAdapterFolder(app, dataFolder);
       await adapter.write(DATA_PATH, JSON.stringify(data));
     },
   };
