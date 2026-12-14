@@ -2,6 +2,7 @@ import { normalizePath, type App, type TFile } from 'obsidian';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { normalizeImagePath } from '../utils/pathUtils';
 import type { Asset, AssetService } from './AssetService';
+import { ATLAS_VTT_DIR } from './assetPaths';
 import { newSceneFile } from './newSceneFile';
 import { SettingsService } from './SettingsService';
 
@@ -21,7 +22,7 @@ export class SceneNameTakenError extends Error {
 }
 
 /** Where a scene of this name lies in its collection. */
-export const scenePathFor = (collectionId: string, name: string): string => normalizePath(`atlas-vtt/collections/${collectionId}/scenes/${name.trim()}.atlasmap`);
+export const scenePathFor = (collectionId: string, name: string): string => normalizePath(`${ATLAS_VTT_DIR}/collections/${collectionId}/scenes/${name.trim()}.atlasmap`);
 
 /** `name`, or the first of "name 2", "name 3"… that no scene of the collection has yet. */
 export function freeSceneName(app: App, collectionId: string, name: string): string {
