@@ -6,6 +6,7 @@ import { t } from './i18n';
 const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
 
 let missingPrompt: Promise<boolean> | null = null;
+const storageInitializations = new WeakMap<App, Promise<boolean>>();
 
 async function ensureStorageFolder(app: App): Promise<void> {
   let current = '';
@@ -25,6 +26,20 @@ export async function hasAtlasStorage(app: App): Promise<boolean> {
  * only a missing saved path causes a single vault-wide folder lookup.
  */
 export async function initializeAtlasStorage(app: App): Promise<boolean> {
+  let initialization = storageInitializations.get(app);
+  if (!initialization) {
+    initialization = initializeAtlasStorageOnce(app);
+    storageInitializations.set(app, initialization);
+  }
+  try {
+    return await initialization;
+  } catch (error) {
+    storageInitializations.delete(app);
+    throw error;
+  }
+}
+
+async function initializeAtlasStorageOnce(app: App): Promise<boolean> {
   const saved = app.loadLocalStorage(STORAGE_PATH_KEY);
   const savedPath = typeof saved === 'string' && saved.trim() ? saved.trim() : null;
 
@@ -64,6 +79,8 @@ function leaveAtlas(app: App): void {
  * the GM may recreate it at its last known location or leave Atlas until it is restored.
  */
 export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
+  const initialization = storageInitializations.get(app);
+  if (initialization) await initialization;
   if (await hasAtlasStorage(app)) return true;
   if (missingPrompt) return missingPrompt;
 
