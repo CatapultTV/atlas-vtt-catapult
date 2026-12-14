@@ -7,6 +7,7 @@ import { runInBackground } from './utils/backgroundTask';
 import { t } from './i18n';
 import { showNotice } from './ui/notice';
 import { CampaignFiles } from './campaigns/CampaignFiles';
+import { ensureAtlasStorageAvailable } from './atlasStorageInit';
 import { Dashboard } from './react/components/dashboard/Dashboard';
 
 export const DASHBOARD_VIEW_TYPE = "atlas-vtt-dashboard";
@@ -34,6 +35,7 @@ export class DashboardView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
+    if (!await ensureAtlasStorageAvailable(this.app)) return;
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass('atlas-vtt-plugin');
