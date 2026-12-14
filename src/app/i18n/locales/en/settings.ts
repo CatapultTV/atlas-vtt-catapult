@@ -78,4 +78,9 @@ export const settings = {
   'settings.updates.update': 'Update',
   'settings.updates.viewChangelog': 'View changelog',
   'settings.updates.whatsNew': 'What\'s new',
+  'settings.storage.heading': 'Atlas storage',
+  'settings.storage.path': 'Atlas folder path',
+  'settings.storage.pathDesc': 'Only use this if Atlas could not find your moved atlas-vtt folder automatically. Enter its vault-relative path, including the atlas-vtt folder name.',
+  'settings.storage.usePath': 'Use folder',
+  'settings.storage.invalidPath': 'That path is not an available atlas-vtt folder, or Atlas storage is already available at its current location.',
 } as const satisfies Record<string, Message>;
