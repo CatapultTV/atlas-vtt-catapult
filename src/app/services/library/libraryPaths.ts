@@ -19,19 +19,40 @@ export const INSTALL_FILE = 'install.json';
 export const collectionFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${COLLECTION_FILE}`;
 export const installFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${INSTALL_FILE}`;
 
-const collectionFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${COLLECTION_FILE.replace('.', '\\.')}$`);
+/** The collection whose collection.json this is, or null. */
 export function collectionOfCollectionFile(path: string): string | null {
-  return collectionFilePattern().exec(path)?.[1] ?? null;
+  const prefix = `${COLLECTIONS_DIR}/`;
+  if (!path.startsWith(prefix)) return null;
+  const parts = path.slice(prefix.length).split('/');
+  return parts.length === 2 && parts[0] && parts[1] === COLLECTION_FILE ? parts[0] : null;
 }
 
-const recordFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/[^/]+/(maps|scenes|encounters|players|characters|statblocks|tokens|notes)/.+\\.json$`);
-export const isRecordFileCandidate = (path: string): boolean => recordFilePattern().test(path);
+/** Folders whose JSON files can hold asset records; snapshots, loot history and collection records do not. */
+export const isRecordFileCandidate = (path: string): boolean => {
+  const prefix = `${COLLECTIONS_DIR}/`;
+  if (!path.startsWith(prefix)) return false;
+  const parts = path.slice(prefix.length).split('/');
+  return parts.length >= 3
+    && ['maps', 'scenes', 'encounters', 'players', 'characters', 'statblocks', 'tokens', 'notes'].includes(parts[1] ?? '')
+    && (parts.at(-1)?.endsWith('.json') ?? false);
+};
 
-const installFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/[^/]+/${INSTALL_FILE.replace('.', '\\.')}$`);
+function isInstallFile(path: string): boolean {
+  const prefix = `${COLLECTIONS_DIR}/`;
+  if (!path.startsWith(prefix)) return false;
+  const parts = path.slice(prefix.length).split('/');
+  return parts.length === 2 && parts[1] === INSTALL_FILE;
+}
+
+/** Whether path is a file only Atlas writes for the library itself. */
 export function isLibraryOwnFile(path: string): boolean {
-  return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null || installFilePattern().test(path);
+  return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null || isInstallFile(path);
 }
+
+/** Whether path is one of the files the library is read from. */
 export function isLibraryFile(path: string): boolean {
   return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null || isRecordFileCandidate(path);
 }
+
+/** The collection a library file belongs to, by the folder it lies in. */
 export const collectionOfLibraryFile = (path: string): string | null => collectionIdOfPath(path);
