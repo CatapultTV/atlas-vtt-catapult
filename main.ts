@@ -53,6 +53,7 @@ import { EXPERIMENTAL_SWITCHES } from './src/app/experimental/experimentalFeatur
 import { experimentalSettingsSection } from './src/app/settings/experimentalSettingsSection';
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
+import { storageSettingsSection } from './src/app/settings/storageSettingsSection';
 import { registerDiceLookSync } from './src/app/plugin/diceLookSync';
 import { registerLookSync } from './src/app/appearance/atlasLook';
 import { LookService } from './src/app/appearance/lookService';
@@ -306,6 +307,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.onlinePlay = onlinePlay;
     this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
+      storageSettingsSection(this.app),
       diceSettingsSection(this.settingsService),
       soundSettingsSection(this.settingsService, soundDirector),
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
