@@ -205,7 +205,7 @@ export default class AtlasVTTPlugin extends Plugin {
     // Find the existing storage folder before any service reads or creates Atlas data.
     const existingInstallation = initializeAtlasStorage(this.app);
     const storageReady = existingInstallation.then(async () => {
-      if (hasAtlasStorage(this.app)) await runStartupMigration(this.app);
+      if (await hasAtlasStorage(this.app)) await runStartupMigration(this.app);
     });
     // The user's game system presets are vault files; reading them needs no migration.
     const presetFiles = SystemPresetFiles.open(this.app);
