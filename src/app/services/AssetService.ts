@@ -241,8 +241,7 @@ export interface AssetTransferCommit {
  * `collection.json`, `library.json`; see `library/`). Hidden on purpose: every
  * device builds its own from the files, so sync tools must not carry it.
  */
-const ASSETS_METADATA_PATH = getDataFilePath(`${ATLAS_VTT_DIR}/assets-metadata.json`);
-const LEGACY_ASSETS_METADATA_PATH = LEGACY_INDEX_FILE;
+const assetsMetadataPath = (): string => getDataFilePath(`${ATLAS_VTT_DIR}/assets-metadata.json`);
 /** A sync tool may be rewriting the index; a few more reads ride that out. */
 const METADATA_READ_OPTIONS = { retries: 3, retryDelayMs: 200 };
 /** The key under which the cache keeps the library's device-local bookkeeping. */
@@ -395,7 +394,8 @@ export class AssetService {
    */
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
-    const paths = legacyApplies ? [ASSETS_METADATA_PATH, LEGACY_ASSETS_METADATA_PATH] : [ASSETS_METADATA_PATH];
+    const primaryPath = assetsMetadataPath();
+    const paths = legacyApplies ? [primaryPath, LEGACY_INDEX_FILE] : [primaryPath];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
@@ -595,8 +595,9 @@ export class AssetService {
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
-    await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
-    await this.app.vault.adapter.write(ASSETS_METADATA_PATH, content);
+    const path = assetsMetadataPath();
+    await this.ensureDirectoryViaAdapter(path.substring(0, path.lastIndexOf('/')));
+    await this.app.vault.adapter.write(path, content);
   }
 
   /**
