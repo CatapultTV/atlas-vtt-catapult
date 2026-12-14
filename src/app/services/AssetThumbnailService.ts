@@ -1,5 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from './assetPaths';
 import { ATLAS_VTT_DIR } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
