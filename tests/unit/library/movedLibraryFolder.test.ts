@@ -20,6 +20,7 @@ vi.mock('../../../src/app/ui/notice', () => ({ showNotice: vi.fn() }));
 
 const ROOT = 'atlas-vtt';
 const AWAY = 'Games/atlas-vtt';
+const COLLECTION = `${ROOT}/collections/Fen`;
 const MAP_IMAGE = `${ROOT}/assets/cave.webp`;
 const ART = `${COLLECTION}/tokens/hag.webp`;
 const SCENE = `${COLLECTION}/scenes/Cave.atlasmap`;
