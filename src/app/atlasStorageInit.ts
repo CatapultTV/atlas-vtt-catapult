@@ -137,3 +137,27 @@ export function followAtlasStorageMove(app: App, oldPath: string, newPath: strin
   app.saveLocalStorage(STORAGE_PATH_KEY, next);
   return true;
 }
+
+/** Uses a manually supplied path to an existing atlas-vtt folder after automatic discovery failed. */
+export async function setAtlasStorageLocation(app: App, path: string): Promise<boolean> {
+  const normalized = path.trim().split('/').filter(Boolean).join('/');
+  if (!normalized || normalized.split('/').at(-1) !== 'atlas-vtt') return false;
+  const folder = app.vault.getFolderByPath(normalized);
+  if (!folder) return false;
+
+  const oldPath = ATLAS_VTT_DIR;
+  if (oldPath === normalized) {
+    app.saveLocalStorage(STORAGE_PATH_KEY, normalized);
+    return true;
+  }
+  if (await hasAtlasStorage(app)) return false;
+
+  // Replay Obsidian's rename notifications so open views and path-bearing records follow the folder.
+  app.vault.trigger('rename', folder, oldPath);
+  for (const file of app.vault.getFiles().filter((entry) => entry.path.startsWith(`${normalized}/`))) {
+    app.vault.trigger('rename', file, oldPath + file.path.slice(normalized.length));
+  }
+  setAtlasStoragePath(normalized);
+  app.saveLocalStorage(STORAGE_PATH_KEY, normalized);
+  return true;
+}
