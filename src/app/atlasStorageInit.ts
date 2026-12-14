@@ -7,6 +7,14 @@ const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
 
 let missingPrompt: Promise<boolean> | null = null;
 
+async function ensureStorageFolder(app: App): Promise<void> {
+  let current = '';
+  for (const segment of ATLAS_VTT_DIR.split('/').filter(Boolean)) {
+    current = current ? `${current}/${segment}` : segment;
+    await ensureFolder(app, current);
+  }
+}
+
 /** Whether the configured storage root currently exists as a folder in the vault. */
 export async function hasAtlasStorage(app: App): Promise<boolean> {
   return app.vault.getFolderByPath(ATLAS_VTT_DIR) !== null || await app.vault.adapter.exists(ATLAS_VTT_DIR);
@@ -40,7 +48,7 @@ export async function initializeAtlasStorage(app: App): Promise<boolean> {
 
   // A first-time installation has no remembered location and no existing Atlas folder.
   setAtlasStoragePath('atlas-vtt');
-  await ensureFolder(app, ATLAS_VTT_DIR);
+  await ensureStorageFolder(app);
   app.saveLocalStorage(STORAGE_PATH_KEY, ATLAS_VTT_DIR);
   return false;
 }
@@ -77,7 +85,7 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       const buttons = modal.contentEl.createDiv({ cls: 'modal-button-container' });
       const recreate = buttons.createEl('button', { text: t('notice.storageRecreate'), cls: 'mod-cta' });
       recreate.addEventListener('click', () => {
-        void ensureFolder(app, ATLAS_VTT_DIR).then(() => finish(true)).catch((error: unknown) => {
+        void ensureStorageFolder(app).then(() => finish(true)).catch((error: unknown) => {
           console.error('[Atlas] Could not recreate its storage folder:', error);
           finish(false);
         });
