@@ -1,8 +1,9 @@
 import { TFile, type App } from 'obsidian';
 import type { Asset, EncounterAsset } from '../services/AssetService';
+import { ATLAS_VTT_DIR } from '../services/assetPaths';
 
 /** Where encounter thumbnails are written; Atlas removes only files of this folder. */
-export const ENCOUNTER_THUMBNAIL_DIR = 'atlas-vtt/assets/encounter-thumbnails';
+export const ENCOUNTER_THUMBNAIL_DIR = `${ATLAS_VTT_DIR}/assets/encounter-thumbnails`;
 
 const FOLDER_IN_URL = `/${ENCOUNTER_THUMBNAIL_DIR}/`;
 
