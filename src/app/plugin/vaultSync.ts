@@ -14,6 +14,7 @@ import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
+import { followAtlasStorageMove } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -113,7 +114,8 @@ export function registerVaultSync(plugin: Plugin): void {
   const libraryFolder = new LibraryFolderMoves();
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
-      if (libraryFolder.isLeaving(oldPath, file.path)) {
+      const movedAtlasStorage = file instanceof TFolder && followAtlasStorageMove(app, oldPath, file.path);
+      if (!movedAtlasStorage && libraryFolder.isLeaving(oldPath, file.path)) {
         // Atlas reads its library at its own place alone. Nothing follows a library that left, and nothing in it
         // is rewritten, so it is whole when the folder is back, also when Atlas does not see it come back.
         if (oldPath === ATLAS_VTT_DIR) showNotice(t('index.folderMoved', { folder: ATLAS_VTT_DIR, path: file.path }), 0);
