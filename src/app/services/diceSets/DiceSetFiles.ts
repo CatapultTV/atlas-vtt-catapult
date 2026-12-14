@@ -1,15 +1,16 @@
 import type { App } from 'obsidian';
 import { BUILT_IN_DICE_SET_PREFIX } from '../../gameSystems/builtInDiceSets';
 import { DICE_SET_FORMAT } from '../../gameSystems/diceSetValidation';
-import { ATLAS_VTT_DIR } from '../assetPaths';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../assetPaths';
 import { RecordFolderFiles } from '../vaultRecords/RecordFolderFiles';
 import type { RecordFolderSpec } from '../vaultRecords/recordFolder';
 
 /** One JSON file per dice set, named after it; the id inside is the set's identity. */
-export const DICE_SET_FOLDER = `${ATLAS_VTT_DIR}/dice-sets`;
+export let DICE_SET_FOLDER = `${ATLAS_VTT_DIR}/dice-sets`;
+onAtlasStoragePathChange((path) => { DICE_SET_FOLDER = `${path}/dice-sets`; });
 
 export const DICE_SET_FOLDER_SPEC: RecordFolderSpec = {
-  folder: DICE_SET_FOLDER,
+  get folder() { return DICE_SET_FOLDER; },
   format: DICE_SET_FORMAT,
   fallbackName: 'Dice set',
   reservedIdPrefix: BUILT_IN_DICE_SET_PREFIX,
