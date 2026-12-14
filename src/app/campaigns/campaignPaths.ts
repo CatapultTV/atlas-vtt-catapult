@@ -4,13 +4,14 @@
  * id inside `campaign.json` is the campaign's identity, never the folder's name.
  */
 
-import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../services/assetPaths';
 import { readRecordText, recordText, type RecordLayout } from '../services/recordFiles/recordLayout';
 import { freeNamedPath, isNamedAfterStem, nameStem } from '../services/recordFiles/recordNames';
 import type { StoredCampaign } from './campaignTypes';
 import { isRecord } from '../utils/guards';
 
-export const CAMPAIGNS_FOLDER = `${ATLAS_VTT_DIR}/campaigns`;
+export let CAMPAIGNS_FOLDER = `${ATLAS_VTT_DIR}/campaigns`;
+onAtlasStoragePathChange((path) => { CAMPAIGNS_FOLDER = `${path}/campaigns`; });
 export const CAMPAIGN_FILE = 'campaign.json';
 /** The format of a campaign file this Atlas writes; a file of a later one is read and left as it is. */
 export const CAMPAIGN_FORMAT = 1;
@@ -34,7 +35,7 @@ export const campaignFolderOf = (path: string): string => path.slice(0, path.las
 
 /** A campaign is a folder named after it, holding `campaign.json`. */
 export const CAMPAIGN_LAYOUT: RecordLayout<StoredCampaign> = {
-  root: CAMPAIGNS_FOLDER,
+  get root() { return CAMPAIGNS_FOLDER; },
   kind: 'campaign',
   isRecordPath: isCampaignPath,
   read: (text) => readRecordText(text, isStoredCampaign),
