@@ -8,7 +8,7 @@ import { LocalPlayerView, LOCAL_PLAYER_VIEW_TYPE } from './src/app/local-player-
 import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
-import { initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { hasAtlasStorage, initializeAtlasStorage } from './src/app/atlasStorageInit';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -202,11 +202,10 @@ export default class AtlasVTTPlugin extends Plugin {
     // What only a device can tell about itself, for a tester to send; on the desktop too, for the bench.
     this.addCommand({ id: 'tablet-diagnostics', name: t('tabletDiag.command'), callback: () => new TabletDiagnosticsModal(this.app, this.manifest).open() });
 
-    // Capture this before migrations/services can create Atlas's storage folder.
-    const existingInstallation = this.app.vault.adapter.exists('atlas-vtt');
+    // Find the existing storage folder before any service reads or creates Atlas data.
+    const existingInstallation = initializeAtlasStorage(this.app);
     const storageReady = existingInstallation.then(async () => {
-      await initializeAtlasStorage(this.app);
-      await runStartupMigration(this.app);
+      if (hasAtlasStorage(this.app)) await runStartupMigration(this.app);
     });
     // The user's game system presets are vault files; reading them needs no migration.
     const presetFiles = SystemPresetFiles.open(this.app);
