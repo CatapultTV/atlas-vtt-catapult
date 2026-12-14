@@ -87,17 +87,18 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
 
   missingPrompt = new Promise<boolean>((resolve) => {
     let settled = false;
-    let modal: Modal;
+    let closeModal: (() => void) | null = null;
     const finish = (available: boolean): void => {
       if (settled) return;
       settled = true;
-      modal.close();
+      closeModal?.();
       missingPrompt = null;
       if (!available) leaveAtlas(app);
       resolve(available);
     };
 
-    modal = new Modal(app);
+    const modal = new Modal(app);
+    closeModal = () => modal.close();
     modal.setTitle(t('notice.storageMissingTitle'));
     modal.onOpen = () => {
       modal.contentEl.createEl('p', { text: t('notice.storageMissingBody', { path: ATLAS_VTT_DIR }) });
