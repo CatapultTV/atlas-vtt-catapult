@@ -1,12 +1,18 @@
-import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../services/assetPaths';
 
-export const SOUNDS_DIR = `${ATLAS_VTT_DIR}/sounds`;
+export let SOUNDS_DIR = `${ATLAS_VTT_DIR}/sounds`;
 
 /** One JSON per mood: Atlas' own folder, the GM's for the whole vault, never audio and never a root. */
-export const MOODS_FOLDER = `${SOUNDS_DIR}/moods`;
+export let MOODS_FOLDER = `${SOUNDS_DIR}/moods`;
 
 /** One JSON per sound in use, beside the default import folders, as the moods are. */
-export const RECORDS_FOLDER = `${SOUNDS_DIR}/records`;
+export let RECORDS_FOLDER = `${SOUNDS_DIR}/records`;
+
+onAtlasStoragePathChange((path) => {
+  SOUNDS_DIR = `${path}/sounds`;
+  MOODS_FOLDER = `${SOUNDS_DIR}/moods`;
+  RECORDS_FOLDER = `${SOUNDS_DIR}/records`;
+});
 
 /** Whether a vault path lies in Atlas' own folders for moods and records. */
 export const isSoundDataPath = (path: string): boolean =>
