@@ -13,7 +13,7 @@ import {
 /** How a folder of records named after themselves (`recordFolder.ts`) lies in the vault. */
 function folderLayout(spec: RecordFolderSpec): RecordLayout<StoredRecord> {
   return {
-    root: spec.folder,
+    get root() { return spec.folder; },
     kind: spec.noun,
     isRecordPath: (path) => isRecordPath(spec, path),
     read: (text) => readRecordText(spec, text),
