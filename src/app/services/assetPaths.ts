@@ -7,7 +7,7 @@ const storagePathListeners = new Set<(path: string) => void>();
 
 /** Changes the one root every Atlas-owned vault path is built from. */
 export function setAtlasStoragePath(path: string): void {
-  const normalized = path.replace(/^\\/+|\\/+$/g, '');
+  const normalized = path.replace(/^\/+|\/+$/g, '');
   if (!normalized || normalized === ATLAS_VTT_DIR) return;
   ATLAS_VTT_DIR = normalized;
   COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
