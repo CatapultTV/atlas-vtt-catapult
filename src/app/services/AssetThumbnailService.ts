@@ -1,7 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
 import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from './assetPaths';
-import { ATLAS_VTT_DIR } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
 import { renderThumbnail, type ThumbnailSpec } from '../imageProcessing/imageProcessing';
@@ -11,7 +10,8 @@ import { thumbnailFiles } from './thumbnailFiles';
 import { isVideoMapPath, videoMimeType } from '../pixi/mosaicCanvas/video/videoMapFiles';
 import { videoPosterBlob } from '../pixi/mosaicCanvas/video/videoPoster';
 
-export const THUMBNAIL_DIR = `${ATLAS_VTT_DIR}/assets/thumbnails`;
+export let THUMBNAIL_DIR = `${ATLAS_VTT_DIR}/assets/thumbnails`;
+onAtlasStoragePathChange((path) => { THUMBNAIL_DIR = `${path}/assets/thumbnails`; });
 /** Longer side of a thumbnail; asset cards are about half this size on a 2x display. */
 export const THUMBNAIL_SIZE = 256;
 export const THUMBNAIL_SPEC: ThumbnailSpec = { size: THUMBNAIL_SIZE, quality: 0.8 };
