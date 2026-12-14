@@ -1,9 +1,10 @@
 import type { App, TFile } from 'obsidian';
 import { IMAGE_PRESETS, optimizeImage } from '../../../imageProcessing/imageProcessing';
 import { takesExtension } from '../../../utils/assetFormats';
+import { ATLAS_VTT_DIR } from '../../../services/assetPaths';
 
 /** Atlas' map images: no portraits, and the largest images a vault holds. */
-const MAP_IMAGES = 'atlas-vtt/assets/';
+const MAP_IMAGES = `${ATLAS_VTT_DIR}/assets/`;
 /** Pictures offered at once; the search narrows them down. */
 const SHOWN_IMAGES = 48;
 
