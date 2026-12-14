@@ -3,11 +3,6 @@ import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
 
-const escapeRegex = (value: string): string => [...value].map((char) => '.+?^${}()|[]\\'.includes(char) ? `\\${char}` : char).join('');
-const atlasPathPattern = (suffix: string): RegExp => new RegExp(`^${escapeRegex(ATLAS_VTT_DIR)}/${suffix}import { App, TFile } from 'obsidian';
-import { t } from '../i18n';
-);
-
 export interface MigrationMapping {
     oldPath: string | RegExp;
     newPath: string | ((match: string) => string);
@@ -274,56 +269,31 @@ export function mapThumbnailPath(mapPath: string): string {
  * We'll gradually move files to centralized location, starting with settings
  */
 export function getDataFilePath(originalPath: string): string {
-    // Step 1: Settings file
-    if (originalPath === `${ATLAS_VTT_DIR}/settings.json`) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/settings.json`;
+    const root = `${ATLAS_VTT_DIR}/`;
+    if (originalPath === `${root}settings.json`) return `${root}.atlas-data/settings.json`;
+    if (originalPath === `${root}global-soundboard.json`) return `${root}.atlas-data/global-soundboard.json`;
+    if (originalPath.endsWith('collections-metadata.json')) return `${root}.atlas-data/collections-metadata.json`;
+    if (originalPath === `${root}assets-metadata.json`) return `${root}.atlas-data/assets-metadata.json`;
+
+    const relative = originalPath.startsWith(root) ? originalPath.slice(root.length) : '';
+    const parts = relative.split('/');
+    const collectionId = parts[1];
+    if (parts[0] !== 'collections' || !collectionId) return originalPath;
+
+    if (parts[2] === 'playlists' && parts.length >= 4) {
+        return `${root}.atlas-data/collections/${collectionId}/playlists/${parts.slice(3).join('/')}`;
     }
-    
-    // Step 2: Global soundboard state
-    if (originalPath === `${ATLAS_VTT_DIR}/global-soundboard.json`) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/global-soundboard.json`;
+    if (parts[2] === 'playlists.json') {
+        return `${root}.atlas-data/collections/${collectionId}/playlists.json`;
     }
-    
-    // Step 3: Collections metadata
-    if (originalPath.endsWith('collections-metadata.json')) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/collections-metadata.json`;
+    if (parts[2] === 'ambient' && parts.length >= 4 && parts.slice(3).join('/').endsWith('.json')) {
+        return `${root}.atlas-data/collections/${collectionId}/ambient/${parts.slice(3).join('/')}`;
     }
-    
-    // Step 4: Assets metadata
-    if (originalPath === `${ATLAS_VTT_DIR}/assets-metadata.json`) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/assets-metadata.json`;
+    if (parts[2] === 'music' && parts[3] === '.metadata' && parts.length >= 5) {
+        return `${root}.atlas-data/collections/${collectionId}/music/.metadata/${parts.slice(4).join('/')}`;
     }
-    
-    // Step 5: Collection playlists
-    const playlistMatch = originalPath.match(/^atlas-vtt\/collections\/([^/]+)\/playlists\/(.+\.json)$/);
-    if (playlistMatch) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/collections/${playlistMatch[1]}/playlists/${playlistMatch[2]}`;
+    if (parts[2] === 'maps' && parts.length >= 4 && parts.slice(3).join('/').endsWith('.thumb.jpg')) {
+        return `${root}.atlas-data/collections/${collectionId}/maps/${parts.slice(3).join('/')}`;
     }
-    
-    // Handle simplified collection playlist paths (e.g., "atlas-vtt/collections/my-collection/playlists.json")
-    const simplePlaylistMatch = originalPath.match(/^atlas-vtt\/collections\/([^/]+)\/playlists\.json$/);
-    if (simplePlaylistMatch) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/collections/${simplePlaylistMatch[1]}/playlists.json`;
-    }
-    
-    // Step 5: Collection ambient sounds
-    const ambientMatch = originalPath.match(/^atlas-vtt\/collections\/([^/]+)\/ambient\/(.+\.json)$/);
-    if (ambientMatch) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/collections/${ambientMatch[1]}/ambient/${ambientMatch[2]}`;
-    }
-    
-    // Step 5: Music track metadata
-    const musicMetadataMatch = originalPath.match(/^atlas-vtt\/collections\/([^/]+)\/music\/\.metadata\/(.+\.json)$/);
-    if (musicMetadataMatch) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/collections/${musicMetadataMatch[1]}/music/.metadata/${musicMetadataMatch[2]}`;
-    }
-    
-    // Step 6: Map thumbnails
-    const mapThumbnailMatch = originalPath.match(/^atlas-vtt\/collections\/([^/]+)\/maps\/(.+\.thumb\.jpg)$/);
-    if (mapThumbnailMatch) {
-        return `${ATLAS_VTT_DIR}/.atlas-data/collections/${mapThumbnailMatch[1]}/maps/${mapThumbnailMatch[2]}`;
-    }
-    
-    // Everything else stays in original location for now
     return originalPath;
 }
