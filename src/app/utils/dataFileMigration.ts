@@ -43,9 +43,9 @@ export class DataFileMigration {
         },
         // Step 5: Collection playlists (individual files in playlists folder)
         {
-            oldPath: /^atlas-vtt\/collections\/([^/]+)\/playlists\/(.+\.json)$/,
+            oldPath: atlasPattern('collections/([^/]+)/playlists/(.+\\.json)'),
             newPath: (match: string) => {
-                const parts = match.match(/^atlas-vtt\/collections\/([^/]+)\/playlists\/(.+\.json)$/);
+                const parts = match.match(atlasPattern('collections/([^/]+)/playlists/(.+\\.json)'));
                 if (parts) {
                     return `${ATLAS_VTT_DIR}/.atlas-data/collections/${parts[1]}/playlists/${parts[2]}`;
                 }
@@ -55,9 +55,9 @@ export class DataFileMigration {
         },
         // Step 5: Collection playlists (single file in collection root)
         {
-            oldPath: /^atlas-vtt\/collections\/([^/]+)\/playlists\.json$/,
+            oldPath: atlasPattern('collections/([^/]+)/playlists\\.json'),
             newPath: (match: string) => {
-                const parts = match.match(/^atlas-vtt\/collections\/([^/]+)\/playlists\.json$/);
+                const parts = match.match(atlasPattern('collections/([^/]+)/playlists\\.json'));
                 if (parts) {
                     return `${ATLAS_VTT_DIR}/.atlas-data/collections/${parts[1]}/playlists.json`;
                 }
@@ -67,9 +67,9 @@ export class DataFileMigration {
         },
         // Step 5: Collection ambient sounds  
         {
-            oldPath: /^atlas-vtt\/collections\/([^/]+)\/ambient\/(.+\.json)$/,
+            oldPath: atlasPattern('collections/([^/]+)/ambient/(.+\\.json)'),
             newPath: (match: string) => {
-                const parts = match.match(/^atlas-vtt\/collections\/([^/]+)\/ambient\/(.+\.json)$/);
+                const parts = match.match(atlasPattern('collections/([^/]+)/ambient/(.+\\.json)'));
                 if (parts) {
                     return `${ATLAS_VTT_DIR}/.atlas-data/collections/${parts[1]}/ambient/${parts[2]}`;
                 }
@@ -79,9 +79,9 @@ export class DataFileMigration {
         },
         // Step 5: Music track metadata files
         {
-            oldPath: /^atlas-vtt\/collections\/([^/]+)\/music\/\.metadata\/(.+\.json)$/,
+            oldPath: atlasPattern('collections/([^/]+)/music/\\.metadata/(.+\\.json)'),
             newPath: (match: string) => {
-                const parts = match.match(/^atlas-vtt\/collections\/([^/]+)\/music\/\.metadata\/(.+\.json)$/);
+                const parts = match.match(atlasPattern('collections/([^/]+)/music/\\.metadata/(.+\\.json)'));
                 if (parts) {
                     return `${ATLAS_VTT_DIR}/.atlas-data/collections/${parts[1]}/music/.metadata/${parts[2]}`;
                 }
@@ -91,9 +91,9 @@ export class DataFileMigration {
         },
         // Step 6: Map thumbnails
         {
-            oldPath: /^atlas-vtt\/collections\/([^/]+)\/maps\/(.+\.thumb\.jpg)$/,
+            oldPath: atlasPattern('collections/([^/]+)/maps/(.+\\.thumb\\.jpg)'),
             newPath: (match: string) => {
-                const parts = match.match(/^atlas-vtt\/collections\/([^/]+)\/maps\/(.+\.thumb\.jpg)$/);
+                const parts = match.match(atlasPattern('collections/([^/]+)/maps/(.+\\.thumb\\.jpg)'));
                 if (parts) {
                     return `${ATLAS_VTT_DIR}/.atlas-data/collections/${parts[1]}/maps/${parts[2]}`;
                 }
