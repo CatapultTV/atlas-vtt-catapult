@@ -1,7 +1,7 @@
 import type { SoundKind } from '../sound/soundTypes';
 import type { SharedSoundRoot, SharedSoundRoots } from './soundRootsStore';
 import { isAtlasOwn } from './soundFiles';
-import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../services/assetPaths';
 import { isWithin, movedRelative, relativeBelow } from './soundPaths';
 
 export type SoundRootState =
@@ -16,10 +16,13 @@ export type LinkedSoundRoot = Extract<SoundRootState, { status: 'vault' | 'exter
 export const isLinked = (root: SoundRootState): root is LinkedSoundRoot => root.status === 'vault' || root.status === 'external';
 
 /** The default folders of what is imported while nothing is linked. */
-export const DEFAULT_SOUND_FOLDERS: Readonly<Record<SoundKind, string>> = {
+export let DEFAULT_SOUND_FOLDERS: Readonly<Record<SoundKind, string>> = {
   music: `${ATLAS_VTT_DIR}/sounds/music`,
   ambience: `${ATLAS_VTT_DIR}/sounds/ambience`,
 };
+onAtlasStoragePathChange((path) => {
+  DEFAULT_SOUND_FOLDERS = { music: `${path}/sounds/music`, ambience: `${path}/sounds/ambience` };
+});
 
 /** Where the two kinds of fact about a root are kept: the plugin's data, which sync carries, and this device's local storage. */
 export interface SoundRootFacts {
