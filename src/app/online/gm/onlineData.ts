@@ -1,7 +1,8 @@
 import type { App } from 'obsidian';
 import { ensureAdapterFolder } from '../../plugin/vaultFolders';
+import { ATLAS_VTT_DIR } from '../../services/assetPaths';
 
-const DATA_FOLDER = 'atlas-vtt/.atlas-data';
+const DATA_FOLDER = `${ATLAS_VTT_DIR}/.atlas-data`;
 /**
  * Online play's settings, the running table with its secret, and that table's log. They are facts
  * of this device, so they live in the folder no sync tool carries and never in the plugin's data.
