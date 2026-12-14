@@ -46,8 +46,9 @@ export async function initializeAtlasStorage(app: App): Promise<boolean> {
 }
 
 function leaveAtlas(app: App): void {
-  for (const leaf of app.workspace.getLeavesOfType('atlas-vtt')) leaf.detach();
-  for (const leaf of app.workspace.getLeavesOfType('atlas-vtt-dashboard')) leaf.detach();
+  app.workspace.iterateAllLeaves((leaf) => {
+    if (leaf.view.getViewType().startsWith('atlas-vtt')) leaf.detach();
+  });
 }
 
 /**
