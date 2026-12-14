@@ -14,7 +14,7 @@ import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
-import { followAtlasStorageMove } from '../atlasStorageInit';
+import { ensureAtlasStorageAvailable, followAtlasStorageMove } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -140,6 +140,9 @@ export function registerVaultSync(plugin: Plugin): void {
 
   plugin.registerEvent(
     app.vault.on('delete', (file) => {
+      if (file instanceof TFolder && (file.path === ATLAS_VTT_DIR || ATLAS_VTT_DIR.startsWith(`${file.path}/`))) {
+        runInBackground(ensureAtlasStorageAvailable(app), 'Recovering the missing Atlas storage folder');
+      }
       if (file instanceof TFile && file.extension === EXTENSION_ATLASMAP) {
         closeMapTab(app, file.path);
         deletedMaps.add(file.path);
