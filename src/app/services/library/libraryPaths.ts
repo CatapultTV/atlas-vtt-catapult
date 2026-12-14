@@ -19,15 +19,15 @@ export const INSTALL_FILE = 'install.json';
 export const collectionFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${COLLECTION_FILE}`;
 export const installFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${INSTALL_FILE}`;
 
-const collectionFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${COLLECTION_FILE.replace('.', '\\\\.')}\$`);
+const collectionFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${COLLECTION_FILE.replace('.', '\\.')}$`);
 export function collectionOfCollectionFile(path: string): string | null {
   return collectionFilePattern().exec(path)?.[1] ?? null;
 }
 
-const recordFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/[^/]+/(maps|scenes|encounters|players|characters|statblocks|tokens|notes)/.+\\.json\$`);
+const recordFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/[^/]+/(maps|scenes|encounters|players|characters|statblocks|tokens|notes)/.+\\.json$`);
 export const isRecordFileCandidate = (path: string): boolean => recordFilePattern().test(path);
 
-const installFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/[^/]+/${INSTALL_FILE.replace('.', '\\\\.')}\$`);
+const installFilePattern = (): RegExp => new RegExp(`^${COLLECTIONS_DIR}/[^/]+/${INSTALL_FILE.replace('.', '\\.')}$`);
 export function isLibraryOwnFile(path: string): boolean {
   return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null || installFilePattern().test(path);
 }
