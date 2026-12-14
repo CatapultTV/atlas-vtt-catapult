@@ -8,8 +8,8 @@ const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
 let missingPrompt: Promise<boolean> | null = null;
 
 /** Whether the configured storage root currently exists as a folder in the vault. */
-export function hasAtlasStorage(app: App): boolean {
-  return app.vault.getFolderByPath(ATLAS_VTT_DIR) !== null;
+export async function hasAtlasStorage(app: App): Promise<boolean> {
+  return app.vault.getFolderByPath(ATLAS_VTT_DIR) !== null || await app.vault.adapter.exists(ATLAS_VTT_DIR);
 }
 
 /**
@@ -45,12 +45,17 @@ export async function initializeAtlasStorage(app: App): Promise<boolean> {
   return false;
 }
 
+function leaveAtlas(app: App): void {
+  for (const leaf of app.workspace.getLeavesOfType('atlas-vtt')) leaf.detach();
+  for (const leaf of app.workspace.getLeavesOfType('atlas-vtt-dashboard')) leaf.detach();
+}
+
 /**
  * Checks the storage folder before Atlas reads or writes it. If it has disappeared,
  * the GM may recreate it at its last known location or leave Atlas until it is restored.
  */
-export function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
-  if (hasAtlasStorage(app)) return Promise.resolve(true);
+export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
+  if (await hasAtlasStorage(app)) return true;
   if (missingPrompt) return missingPrompt;
 
   missingPrompt = new Promise<boolean>((resolve) => {
@@ -60,10 +65,7 @@ export function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       settled = true;
       modal.close();
       missingPrompt = null;
-      if (!available) {
-        for (const leaf of app.workspace.getLeavesOfType('atlas-vtt')) leaf.detach();
-        for (const leaf of app.workspace.getLeavesOfType('atlas-vtt-dashboard')) leaf.detach();
-      }
+      if (!available) leaveAtlas(app);
       resolve(available);
     };
 
@@ -86,6 +88,7 @@ export function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       if (!settled) {
         settled = true;
         missingPrompt = null;
+        leaveAtlas(app);
         resolve(false);
       }
     };
@@ -97,6 +100,7 @@ export function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
 /** Follows the move of the storage folder itself or of any folder containing it. */
 export function followAtlasStorageMove(app: App, oldPath: string, newPath: string): boolean {
   const current = ATLAS_VTT_DIR;
+  if (current === oldPath && newPath.slice(newPath.lastIndexOf('/') + 1) !== 'atlas-vtt') return false;
   if (current !== oldPath && !current.startsWith(`${oldPath}/`)) return false;
   const suffix = current === oldPath ? '' : current.slice(oldPath.length + 1);
   const next = suffix ? `${newPath}/${suffix}` : newPath;
