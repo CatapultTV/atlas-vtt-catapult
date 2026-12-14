@@ -21,6 +21,7 @@ import { observeResize } from './utils/observeResize';
 import { inMainWindow } from './plugin/atlasMainWindow';
 import { deviceProfile } from './platform/deviceProfile';
 import { emptyViewRoot } from './platform/viewRoot';
+import { ensureAtlasStorageAvailable } from './atlasStorageInit';
 
 import { ATLAS_VIEW_TYPE } from './atlasViewType';
 import { followPresentedScene } from './services/PlayerWindowPresenter';
@@ -244,6 +245,7 @@ export class AtlasView extends FileView {
   /** Obsidian will call this when the view is first shown or state is updated. */
   async onOpen(): Promise<void> {
     this.isViewClosing = false;
+    if (!await ensureAtlasStorageAvailable(this.app)) return;
     const { containerEl } = this;
     emptyViewRoot(containerEl, deviceProfile().isMobileApp);
     containerEl.addClass('atlas-vtt-plugin');
