@@ -4,12 +4,13 @@
  */
 
 import { normalizePath, type App } from 'obsidian';
-import { ATLAS_VTT_DIR, INVALID_NAME_CHARACTERS } from '../../services/assetPaths';
+import { ATLAS_VTT_DIR, INVALID_NAME_CHARACTERS, onAtlasStoragePathChange } from '../../services/assetPaths';
 import { TEMPLATE_EXTENSION } from './templateFiles';
 import { t } from '../../i18n';
 
 /** New templates are written here; the library reads `.atlastemplate` files anywhere. */
-export const TEMPLATE_FOLDER = `${ATLAS_VTT_DIR}/statblock-templates`;
+export let TEMPLATE_FOLDER = `${ATLAS_VTT_DIR}/statblock-templates`;
+onAtlasStoragePathChange((path) => { TEMPLATE_FOLDER = `${path}/statblock-templates`; });
 
 const FALLBACK_NAME = 'New template';
 
