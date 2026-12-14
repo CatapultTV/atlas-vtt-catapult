@@ -1,5 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import type { Asset, EncounterAsset } from '../services/AssetService';
+import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from '../services/assetPaths';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
 
 /** Where encounter thumbnails are written; Atlas removes only files of this folder. */
@@ -21,8 +22,8 @@ export function encounterThumbnailPath(url: string | undefined): string | null {
   } catch {
     // A malformed escape is read as written.
   }
-  const at = address.lastIndexOf(FOLDER_IN_URL);
-  const name = at < 0 ? '' : address.slice(at + FOLDER_IN_URL.length);
+  const at = address.lastIndexOf(folderInUrl);
+  const name = at < 0 ? '' : address.slice(at + folderInUrl.length);
   return name && !name.includes('/') ? `${ENCOUNTER_THUMBNAIL_DIR}/${name}` : null;
 }
 
