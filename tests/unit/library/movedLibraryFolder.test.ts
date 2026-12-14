@@ -5,7 +5,7 @@ import { AssetService, type Asset } from '../../../src/app/services/AssetService
 import { ATLAS_VTT_DIR, setAtlasStoragePath } from '../../../src/app/services/assetPaths';
 import { initializeAtlasStorage } from '../../../src/app/atlasStorageInit';
 import { registerVaultSync } from '../../../src/app/plugin/vaultSync';
-import { closeMapTab, getLoadedAtlasView } from '../../../src/app/plugin/atlasLeaves';
+import { closeMapTab } from '../../../src/app/plugin/atlasLeaves';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 
 const { view } = vi.hoisted(() => ({
@@ -93,7 +93,7 @@ async function moveInObsidian(vault: InMemoryApp, from: string, to: string): Pro
 function filesBelow(vault: InMemoryApp, folder: string): Record<string, string> {
   return Object.fromEntries([...vault.files]
     .filter(([path]) => path.startsWith(`${folder}/`))
-    .map(([path, content]) => [path.slice(folder.length + 1), content])
+    .map(([path, content]): [string, string] => [path.slice(folder.length + 1), content])
     .sort(([a], [b]) => a.localeCompare(b)));
 }
 
