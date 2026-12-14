@@ -110,6 +110,30 @@ afterEach(() => {
 });
 
 describe('moving Atlas storage within the vault', () => {
+  it('creates the default folder structure for a first installation', async () => {
+    const vault = createInMemoryApp();
+    await vault.app.vault.adapter.rmdir(ROOT, true);
+
+    await initializeAtlasStorage(vault.app);
+
+    expect(vault.folders.has(ROOT)).toBe(true);
+    expect(vault.folders.has(`${ROOT}/assets`)).toBe(true);
+    expect(vault.folders.has(`${ROOT}/collections`)).toBe(true);
+    expect(vault.localStorage.get('atlas-vtt:storage-path')).toBe(ROOT);
+  });
+
+  it('does not create a replacement root when a remembered folder is missing', async () => {
+    const vault = createInMemoryApp();
+    await vault.app.vault.adapter.rmdir(ROOT, true);
+    vault.app.saveLocalStorage('atlas-vtt:storage-path', 'Old/atlas-vtt');
+
+    const existed = await initializeAtlasStorage(vault.app);
+
+    expect(existed).toBe(false);
+    expect(vault.folders.has(ROOT)).toBe(false);
+    expect(vault.folders.has('Old/atlas-vtt')).toBe(false);
+  });
+
   it('updates the active storage path and keeps the library available without recreating the root folder', async () => {
     const device = await library();
     const before = await assetsAt(device);
