@@ -21,6 +21,7 @@ import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import { isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
 import { groupLegacyTags, hasAssetTag, tagGroupOf, tagKey, type TagGroup } from './tagGroups';
 import { t } from '../i18n';
+import { ensureAtlasStorageAvailable } from '../atlasStorageInit';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
@@ -296,6 +297,7 @@ export class AssetService {
   }
 
   private async initializeStorage(): Promise<void> {
+    if (!await ensureAtlasStorageAvailable(this.app)) throw new Error('Atlas storage folder is unavailable');
     await this.ensureDirectory(ATLAS_VTT_DIR);
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
