@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\const escapeRegex = (value: string): string => value.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');');
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const atlasPathPattern = (suffix: string): RegExp => new RegExp(`^${escapeRegex(ATLAS_VTT_DIR)}/${suffix}`);
 
 export interface MigrationMapping {
