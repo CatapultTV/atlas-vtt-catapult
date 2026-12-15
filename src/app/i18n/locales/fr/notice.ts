@@ -13,4 +13,8 @@ export const notice: Translation = {
   'notice.systemTooOld': 'Le système de cet appareil est trop ancien pour Atlas.',
   'notice.settingsUnread': 'Atlas n\'a pas pu lire son fichier de paramètres et utilise pour l\'instant les paramètres par défaut. Pour protéger le fichier, Atlas n\'enregistre aucun paramètre tant qu\'il ne peut pas le relire. Redémarrez Obsidian pour réessayer.',
   'notice.settingsBroken': 'Atlas n\'a pas pu lire son fichier de paramètres et l\'a déplacé vers {path} ; vos paramètres repartent de zéro.',
+  'notice.storageMissingTitle': "Dossier de stockage Atlas introuvable",
+  'notice.storageMissingBody': "Atlas ne trouve pas son dossier de données à l’emplacement {path}. Recréez le dossier pour continuer, ou quittez Atlas jusqu’à sa restauration.",
+  'notice.storageRecreate': "Recréer le dossier",
+  'notice.storageLeave': "Quitter Atlas",
 };
