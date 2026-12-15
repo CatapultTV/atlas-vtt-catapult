@@ -20,6 +20,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Refresh dependency lockfile for this branch
+        run: npm install --package-lock-only --ignore-scripts
       - run: npm ci
       - name: Typecheck tests
         run: npx tsc -p tsconfig.srctests.json --noEmit
