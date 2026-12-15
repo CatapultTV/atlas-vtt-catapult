@@ -78,4 +78,8 @@ export const settings: Translation = {
   'settings.updates.update': 'Mettre à jour',
   'settings.updates.viewChangelog': 'Voir le journal des modifications',
   'settings.updates.whatsNew': 'Nouveautés',
+  'settings.storage.path': "Chemin du dossier Atlas",
+  'settings.storage.pathDesc': "À utiliser uniquement si Atlas n’a pas pu retrouver automatiquement votre dossier atlas-vtt déplacé. Saisissez son chemin relatif dans le coffre, y compris le nom du dossier atlas-vtt.",
+  'settings.storage.usePath': "Utiliser ce dossier",
+  'settings.storage.invalidPath': "Ce chemin ne désigne pas un dossier atlas-vtt disponible, ou le stockage Atlas est déjà disponible à son emplacement actuel.",
 };
