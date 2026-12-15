@@ -13,4 +13,8 @@ export const notice: Translation = {
   'notice.systemTooOld': '此设备的系统版本太旧，无法运行 Atlas。',
   'notice.settingsUnread': 'Atlas 无法读取其设置文件，暂时使用默认设置。为保护该文件，在能再次读取该文件之前 Atlas 不会保存任何设置。重启 Obsidian 以重试。',
   'notice.settingsBroken': 'Atlas 无法读取其设置文件，已将其移至 {path}；你的设置将重新开始。',
+  'notice.storageMissingTitle': "未找到 Atlas 存储文件夹",
+  'notice.storageMissingBody': "Atlas 无法在 {path} 找到数据文件夹。重新创建文件夹以继续，或退出 Atlas，直到恢复该文件夹。",
+  'notice.storageRecreate': "重新创建文件夹",
+  'notice.storageLeave': "退出 Atlas",
 };
