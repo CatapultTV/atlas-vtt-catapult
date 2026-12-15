@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { WorkspaceLeaf } from 'obsidian';
 import { AtlasView } from '../../src/app/atlas-view';
 
+// These tests exercise popout routing, not the storage availability prompt.
+vi.mock('../../src/app/atlasStorageInit', () => ({
+  ensureAtlasStorageAvailable: vi.fn(async () => true),
+}));
+
 const init = vi.fn(async () => null);
 const setMapLoading = vi.fn();
 
