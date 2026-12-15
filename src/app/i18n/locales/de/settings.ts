@@ -78,4 +78,8 @@ export const settings: Translation = {
   'settings.updates.update': 'Aktualisieren',
   'settings.updates.viewChangelog': 'Änderungsprotokoll ansehen',
   'settings.updates.whatsNew': 'Was ist neu',
+  'settings.storage.path': "Atlas-Ordnerpfad",
+  'settings.storage.pathDesc': "Nur verwenden, wenn Atlas den verschobenen atlas-vtt-Ordner nicht automatisch finden konnte. Gib den relativen Pfad innerhalb des Vaults einschließlich des Ordnernamens atlas-vtt ein.",
+  'settings.storage.usePath': "Ordner verwenden",
+  'settings.storage.invalidPath': "Dieser Pfad verweist nicht auf einen verfügbaren atlas-vtt-Ordner, oder der Atlas-Speicher ist am aktuellen Speicherort bereits verfügbar.",
 };
