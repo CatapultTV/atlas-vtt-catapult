@@ -78,4 +78,8 @@ export const settings: Translation = {
   'settings.updates.upToDate': 'Atlas 已是最新版本',
   'settings.updates.update': '更新',
   'settings.updates.whatsNew': '新功能',
+  'settings.storage.path': "Atlas 文件夹路径",
+  'settings.storage.pathDesc': "仅当 Atlas 无法自动找到已移动的 atlas-vtt 文件夹时使用。请输入相对于库的路径，并包含 atlas-vtt 文件夹名称。",
+  'settings.storage.usePath': "使用此文件夹",
+  'settings.storage.invalidPath': "该路径不是可用的 atlas-vtt 文件夹，或者 Atlas 存储已在当前位置可用。",
 };
