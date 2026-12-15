@@ -78,4 +78,8 @@ export const settings: Translation = {
   'settings.navigation.fingersPanHint': 'Перо рисует, закрашивает и измеряет. Один палец двигает карту, а касание по-прежнему ставит то, что ставит инструмент.',
   'settings.navigation.fingersTool': 'Использовать инструмент',
   'settings.navigation.fingersToolHint': 'Один палец рисует, закрашивает и измеряет, как перо. Двумя пальцами карту двигают и масштабируют.',
+  'settings.storage.path': "Путь к папке Atlas",
+  'settings.storage.pathDesc': "Используйте это поле, только если Atlas не удалось автоматически найти перемещённую папку atlas-vtt. Укажите путь относительно хранилища Obsidian, включая имя папки atlas-vtt.",
+  'settings.storage.usePath': "Использовать папку",
+  'settings.storage.invalidPath': "По этому пути нет доступной папки atlas-vtt, либо хранилище Atlas уже доступно по текущему пути.",
 };
