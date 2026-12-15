@@ -78,4 +78,8 @@ export const settings: Translation = {
   'settings.updates.update': 'Actualizar',
   'settings.updates.viewChangelog': 'Ver registro de cambios',
   'settings.updates.whatsNew': 'Novedades',
+  'settings.storage.path': "Ruta de la carpeta de Atlas",
+  'settings.storage.pathDesc': "Usa esta opción solo si Atlas no pudo encontrar automáticamente tu carpeta atlas-vtt movida. Introduce la ruta relativa a la bóveda, incluido el nombre atlas-vtt.",
+  'settings.storage.usePath': "Usar carpeta",
+  'settings.storage.invalidPath': "Esa ruta no corresponde a una carpeta atlas-vtt disponible, o el almacenamiento de Atlas ya está disponible en su ubicación actual.",
 };
