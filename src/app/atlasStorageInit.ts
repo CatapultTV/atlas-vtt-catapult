@@ -42,7 +42,7 @@ export async function initializeAtlasStorage(app: App): Promise<boolean> {
 }
 
 async function initializeAtlasStorageOnce(app: App): Promise<boolean> {
-  const saved = app.loadLocalStorage(STORAGE_PATH_KEY);
+  const saved: unknown = app.loadLocalStorage(STORAGE_PATH_KEY) as unknown;
   const savedValue = typeof saved === 'string' ? saved.trim().split('/').filter(Boolean).join('/') : '';
   const savedPath = savedValue.split('/').at(-1) === 'atlas-vtt' ? savedValue : null;
 
