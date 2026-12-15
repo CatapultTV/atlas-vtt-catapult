@@ -582,7 +582,7 @@ export class AtlasView extends FileView {
     if (this.currentMapFilePath === oldPath || this.currentMapFilePath?.startsWith(oldPrefix)) {
       const nextPath = this.currentMapFilePath === oldPath
         ? newPath
-        : `${newPrefix}${this.currentMapFilePath!.slice(oldPrefix.length)}`;
+        : `${newPrefix}${this.currentMapFilePath.slice(oldPrefix.length)}`;
       this.currentMapFilePath = nextPath;
       this.file = this.app.vault.getFileByPath(nextPath);
     }
