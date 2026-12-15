@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
+const { storageAvailable } = vi.hoisted(() => ({ storageAvailable: vi.fn() }));
+vi.mock('../../src/app/atlasStorageInit', () => ({
+  ensureAtlasStorageAvailable: storageAvailable,
+}));
+
 const METADATA_PATH = 'atlas-vtt/.atlas-data/assets-metadata.json';
 
 function seededApp(): ReturnType<typeof createInMemoryApp> {
@@ -26,7 +31,8 @@ function seededApp(): ReturnType<typeof createInMemoryApp> {
 
 describe('AssetService metadata loading', () => {
   beforeEach(() => {
-    (AssetService as any).instance = null;
+    storageAvailable.mockResolvedValue(true);
+    AssetService.resetInstance();
   });
 
   it('reads the index once and answers queries from memory', async () => {
@@ -128,6 +134,19 @@ describe('AssetService metadata loading', () => {
     await service.refreshMetadata();
 
     expect(await service.getAssets()).toEqual([]);
+  });
+
+  it('does not create storage folders when startup reports the location unavailable', async () => {
+    const { app } = createInMemoryApp();
+    storageAvailable.mockResolvedValue(false);
+    const service = AssetService.getInstance(app as any);
+
+    await expect(service.initialize()).rejects.toThrow('Atlas storage folder is unavailable');
+
+    expect(app.vault.getFolderByPath('atlas-vtt/assets')).toBeNull();
+    expect(app.vault.getFolderByPath('atlas-vtt/collections')).toBeNull();
+    expect(app.vault.createFolder).not.toHaveBeenCalled();
+    expect(app.vault.adapter.read).not.toHaveBeenCalled();
   });
 
   it('keeps a token whose image is on disk but not yet in the vault\'s file list', async () => {
