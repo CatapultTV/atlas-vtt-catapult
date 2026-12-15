@@ -79,4 +79,8 @@ export const settings = {
   "settings.navigation.fingersPanHint": "La penna disegna, dipinge e misura. Un dito sposta la mappa e un tocco posiziona comunque ciò che posiziona lo strumento.",
   "settings.navigation.fingersTool": "Usa lo strumento",
   "settings.navigation.fingersToolHint": "Un dito disegna, dipinge e misura, come la penna. Due dita spostano e ingrandiscono.",
+  'settings.storage.path': 'Percorso cartella Atlas',
+  'settings.storage.pathDesc': 'Usa questa opzione solo se Atlas non ha trovato automaticamente la cartella atlas-vtt spostata. Inserisci il percorso relativo al vault, compreso il nome della cartella atlas-vtt.',
+  'settings.storage.usePath': 'Usa cartella',
+  'settings.storage.invalidPath': 'Il percorso non indica una cartella atlas-vtt disponibile oppure lo spazio di archiviazione di Atlas è già disponibile nella posizione corrente.',
 } satisfies Translation;
