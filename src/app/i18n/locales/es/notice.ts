@@ -13,4 +13,8 @@ export const notice: Translation = {
   'notice.systemTooOld': 'El sistema de este dispositivo es demasiado antiguo para Atlas.',
   'notice.settingsUnread': 'Atlas no pudo leer su archivo de ajustes y usa por ahora los ajustes predeterminados. Para proteger el archivo, Atlas no guarda ajustes hasta que pueda volver a leerlo. Reinicia Obsidian para intentarlo de nuevo.',
   'notice.settingsBroken': 'Atlas no pudo leer su archivo de ajustes y lo movió a {path}; tus ajustes empiezan de nuevo.',
+  'notice.storageMissingTitle': "No se encuentra la carpeta de almacenamiento de Atlas",
+  'notice.storageMissingBody': "Atlas no puede encontrar su carpeta de datos en {path}. Vuelve a crearla para continuar o sal de Atlas hasta que la restaures.",
+  'notice.storageRecreate': "Volver a crear carpeta",
+  'notice.storageLeave': "Salir de Atlas",
 };
