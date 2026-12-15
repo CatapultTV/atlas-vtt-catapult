@@ -12,6 +12,7 @@ on:
       - main
       - beta
       - 'release/**'
+      - 'feature/movable-atlas-storage-paths'
 
 permissions:
   contents: read
