@@ -224,9 +224,13 @@ describe('Sidekick\'s room, which the relay let expire while Atlas was away', ()
         rig.timers.advance(100);
         await rig.settle();
       }
-      if (restart < MAX_RESTARTS) expect(RelaySocket.all.length).toBeGreaterThan(socketCount);
-      else expect(rig.session.view().status).toBe('stopped');
-      expect(created).toHaveLength(restart + 1);
+      if (restart < MAX_RESTARTS) {
+        expect(RelaySocket.all.length).toBeGreaterThan(socketCount);
+        expect(created).toHaveLength(restart + 2);
+      } else {
+        expect(rig.session.view().status).toBe('stopped');
+        expect(created).toHaveLength(restart + 1);
+      }
       waits.push(rig.timers.now() - at);
     }
     expect(created).toHaveLength(MAX_RESTARTS + 1);
