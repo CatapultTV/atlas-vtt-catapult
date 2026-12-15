@@ -561,9 +561,33 @@ export class AtlasView extends FileView {
     }
   }
 
-  /** Points what the scene names at or below a renamed folder at its new place, untracked like a renamed file. */
+  /**
+   * Follows a renamed folder without reopening the view: scene references, every
+   * scene tab's path, and the active FileView file must all point at the new location.
+   */
   public handleFolderRenamed(oldPath: string, newPath: string): void {
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
+
+    const oldPrefix = `${oldPath}/`;
+    const newPrefix = `${newPath}/`;
+    const tabs = this.tabMetaStore.getState().tabs;
+    for (const tab of tabs) {
+      if (tab.filePath !== oldPath && !tab.filePath.startsWith(oldPrefix)) continue;
+      const nextPath = tab.filePath === oldPath
+        ? newPath
+        : `${newPrefix}${tab.filePath.slice(oldPrefix.length)}`;
+      this.tabMetaStore.getState().updateTabFilePath(tab.filePath, nextPath, tab.displayName);
+    }
+
+    if (this.currentMapFilePath === oldPath || this.currentMapFilePath?.startsWith(oldPrefix)) {
+      const nextPath = this.currentMapFilePath === oldPath
+        ? newPath
+        : `${newPrefix}${this.currentMapFilePath!.slice(oldPrefix.length)}`;
+      this.currentMapFilePath = nextPath;
+      this.file = this.app.vault.getFileByPath(nextPath);
+    }
+
+    this.app.workspace.requestSaveLayout();
   }
 
   /**
