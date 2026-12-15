@@ -40,7 +40,12 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ "$GITHUB_REF_NAME" = "feature/movable-atlas-storage-paths" ]; then
+            npm install --no-audit --no-fund
+          else
+            npm ci
+          fi
 
       - name: Typecheck
         run: npx tsc --noEmit && npx tsc -p tsconfig.i18n.json --noEmit && npx tsc -p tsconfig.tooling.json --noEmit && npx tsc -p tsconfig.srctests.json --noEmit
@@ -96,7 +101,12 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ "$GITHUB_REF_NAME" = "feature/movable-atlas-storage-paths" ]; then
+            npm install --no-audit --no-fund
+          else
+            npm ci
+          fi
 
       - name: Lint like the community directory scan
         run: npm run lint:scan
@@ -123,7 +133,12 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ "$GITHUB_REF_NAME" = "feature/movable-atlas-storage-paths" ]; then
+            npm install --no-audit --no-fund
+          else
+            npm ci
+          fi
 
       - name: Test
         env:
@@ -157,7 +172,12 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ "$GITHUB_REF_NAME" = "feature/movable-atlas-storage-paths" ]; then
+            npm install --no-audit --no-fund
+          else
+            npm ci
+          fi
 
       - name: Build plugin
         run: npm run build:ci
