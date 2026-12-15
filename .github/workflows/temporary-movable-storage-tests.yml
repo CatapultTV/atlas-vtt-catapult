@@ -1,0 +1,44 @@
+name: Temporary Movable Storage Unit Tests
+
+on:
+  push:
+    branches:
+      - feature/movable-atlas-storage-paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: movable-storage-unit-tests
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck translations
+        run: npx tsc -p tsconfig.i18n.json --noEmit
+
+      - name: Run unit test shard
+        env:
+          SHARD: ${{ matrix.shard }}/4
+        run: npx vitest run --project unit --shard="$SHARD"
