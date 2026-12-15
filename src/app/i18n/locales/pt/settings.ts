@@ -78,4 +78,8 @@ export const settings: Translation = {
   'settings.updates.update': 'Atualizar',
   'settings.updates.viewChangelog': 'Ver novidades',
   'settings.updates.whatsNew': 'O que há de novo',
+  'settings.storage.path': "Localização da pasta do Atlas",
+  'settings.storage.pathDesc': "Use apenas se o Atlas não conseguiu encontrar automaticamente a pasta atlas-vtt movida. Introduza o caminho relativo ao cofre, incluindo o nome da pasta atlas-vtt.",
+  'settings.storage.usePath': "Usar pasta",
+  'settings.storage.invalidPath': "Esse caminho não corresponde a uma pasta atlas-vtt disponível, ou o armazenamento do Atlas já está disponível na localização atual.",
 };
