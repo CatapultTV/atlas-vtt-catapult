@@ -13,4 +13,8 @@ export const notice: Translation = {
   'notice.systemTooOld': 'Система этого устройства слишком стара для Atlas.',
   'notice.settingsUnread': 'Atlas не смог прочитать файл настроек и пока использует настройки по умолчанию. Чтобы файл не пострадал, Atlas не сохраняет настройки, пока снова не сможет его прочитать. Перезапустите Obsidian, чтобы попробовать снова.',
   'notice.settingsBroken': 'Atlas не смог прочитать файл настроек и переместил его в {path}; ваши настройки начинаются заново.',
+  'notice.storageMissingTitle': "Папка хранилища Atlas не найдена",
+  'notice.storageMissingBody': "Atlas не может найти папку данных по пути {path}. Создайте папку заново, чтобы продолжить, или выйдите из Atlas до её восстановления.",
+  'notice.storageRecreate': "Создать папку заново",
+  'notice.storageLeave': "Выйти из Atlas",
 };
