@@ -103,7 +103,7 @@ export function registerVaultSync(plugin: Plugin): void {
     if (result.folderMoves.length > 0) await getLoadedAtlasView(app)?.reloadAfterFolderMove();
   };
 
-  /** A folder move carries every file inside it; update the index and open views as one operation.
+  // A folder move carries every file inside it; update the index and open views as one operation.
   const followFolderMove = async (from: string, to: string): Promise<void> => {
     const folderMove = { from, to };
     await fileReferences.handleFolderRenamed(from, to);
