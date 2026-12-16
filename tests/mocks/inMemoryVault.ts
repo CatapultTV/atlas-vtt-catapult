@@ -246,6 +246,7 @@ export function createInMemoryApp(seed: InMemoryVaultSeed = {}): InMemoryApp {
     }),
   };
 
+  const workspaceHandlers: Array<{ name: string; callback: (...args: unknown[]) => void }> = [];
   app.workspace = {
     layoutReady: true,
     onLayoutReady: vi.fn((callback: () => void) => callback()),
@@ -253,9 +254,17 @@ export function createInMemoryApp(seed: InMemoryVaultSeed = {}): InMemoryApp {
     // The main window's workspace element; read late, as a node test has no DOM.
     get containerEl(): HTMLElement { return document.body; },
     iterateAllLeaves: vi.fn(),
-    on: vi.fn(() => ({})),
+    on: vi.fn((name: string, callback: (...args: unknown[]) => void) => {
+      const handler = { name, callback };
+      workspaceHandlers.push(handler);
+      return handler;
+    }),
     offref: vi.fn(),
-    trigger: vi.fn(),
+    trigger: vi.fn((name: string, ...args: unknown[]) => {
+      for (const handler of [...workspaceHandlers]) {
+        if (handler.name === name) handler.callback(...args);
+      }
+    }),
   };
 
   const linkDestination = (linkpath: string): string | undefined =>
