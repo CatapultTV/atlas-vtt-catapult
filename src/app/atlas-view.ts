@@ -29,6 +29,7 @@ import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
 import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
+import { pathAfterFolderRename } from './utils/pathAfterFolderRename';
 
 export { ATLAS_VIEW_TYPE };
 
@@ -568,21 +569,15 @@ export class AtlasView extends FileView {
   public handleFolderRenamed(oldPath: string, newPath: string): void {
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
 
-    const oldPrefix = `${oldPath}/`;
-    const newPrefix = `${newPath}/`;
-    const tabs = this.tabMetaStore.getState().tabs;
-    for (const tab of tabs) {
-      if (tab.filePath !== oldPath && !tab.filePath.startsWith(oldPrefix)) continue;
-      const nextPath = tab.filePath === oldPath
-        ? newPath
-        : `${newPrefix}${tab.filePath.slice(oldPrefix.length)}`;
-      this.tabMetaStore.getState().updateTabFilePath(tab.filePath, nextPath, tab.displayName);
+    for (const tab of this.tabMetaStore.getState().tabs) {
+      const nextPath = pathAfterFolderRename(tab.filePath, oldPath, newPath);
+      if (nextPath) this.tabMetaStore.getState().updateTabFilePath(tab.filePath, nextPath, tab.displayName);
     }
 
-    if (this.currentMapFilePath === oldPath || this.currentMapFilePath?.startsWith(oldPrefix)) {
-      const nextPath = this.currentMapFilePath === oldPath
-        ? newPath
-        : `${newPrefix}${this.currentMapFilePath.slice(oldPrefix.length)}`;
+    const nextPath = this.currentMapFilePath
+      ? pathAfterFolderRename(this.currentMapFilePath, oldPath, newPath)
+      : null;
+    if (nextPath) {
       this.currentMapFilePath = nextPath;
       this.file = this.app.vault.getFileByPath(nextPath);
     }
