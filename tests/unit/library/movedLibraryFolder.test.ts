@@ -116,6 +116,26 @@ describe('moving Atlas storage within the vault', () => {
     expect(vault.localStorage.get('atlas-vtt:storage-path')).toBe(ROOT);
   });
 
+  it('does not recreate storage folders when Obsidian temporarily cannot resolve their indexed paths', async () => {
+    const device = await library();
+    AssetService.resetInstance();
+
+    const originalLookup = device.app.vault.getAbstractFileByPath.bind(device.app.vault);
+    const getAbstractFileByPath = vi.spyOn(device.app.vault, 'getAbstractFileByPath').mockImplementation((path: string) => {
+      if ([ROOT, ROOT + '/assets', ROOT + '/collections'].includes(path)) return null;
+      return originalLookup(path);
+    });
+    const createFolder = vi.spyOn(device.app.vault, 'createFolder');
+
+    await AssetService.getInstance(device.app).initialize();
+
+    expect(createFolder).not.toHaveBeenCalledWith(ROOT);
+    expect(createFolder).not.toHaveBeenCalledWith(ROOT + '/assets');
+    expect(createFolder).not.toHaveBeenCalledWith(ROOT + '/collections');
+
+    getAbstractFileByPath.mockRestore();
+  });
+
   it('does not create a replacement root when a remembered folder is missing', async () => {
     const vault = createInMemoryApp();
     await vault.app.vault.adapter.rmdir(ROOT, true);
