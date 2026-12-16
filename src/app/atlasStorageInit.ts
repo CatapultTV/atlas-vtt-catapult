@@ -51,17 +51,21 @@ async function initializeAtlasStorageOnce(app: App): Promise<boolean> {
     if (app.vault.getFolderByPath(savedPath) || (await app.vault.adapter.stat(savedPath))?.type === 'folder') return true;
   }
 
-  const folders = app.vault.getAllLoadedFiles().filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt');
+  if (savedPath) {
+    // A previously used folder went missing. Do not scan or recreate it without asking the GM.
+    // Keep the last known path so the recovery prompt can offer both choices.
+    return false;
+  }
+
+  // First installation only: use an existing folder if there is one, otherwise create the default.
+  const folders = app.vault.getAllLoadedFiles()
+    .filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt')
+    .sort((a, b) => a.path.length - b.path.length || a.path.localeCompare(b.path));
   const discovered = folders[0];
   if (discovered) {
     setAtlasStoragePath(discovered.path);
     app.saveLocalStorage(STORAGE_PATH_KEY, discovered.path);
     return true;
-  }
-
-  if (savedPath) {
-    // Keep the last known location so a later confirmation recreates it there, not at the vault root.
-    return false;
   }
 
   // A first-time installation has no remembered location and no existing Atlas folder.
@@ -103,11 +107,30 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
     closeModal = () => modal.close();
     modal.setTitle(t('notice.storageMissingTitle'));
     modal.onOpen = () => {
-      modal.contentEl.createEl('p', { text: t('notice.storageMissingBody', { path: ATLAS_VTT_DIR }) });
+      const message = modal.contentEl.createEl('p', { text: t('notice.storageMissingBody', { path: ATLAS_VTT_DIR }) });
       const buttons = modal.contentEl.createDiv({ cls: 'modal-button-container' });
-      const recreate = buttons.createEl('button', { text: t('notice.storageRecreate'), cls: 'mod-cta' });
+      const scan = buttons.createEl('button', { text: t('notice.storageScan'), cls: 'mod-cta' });
+      scan.addEventListener('click', () => {
+        const folders = app.vault.getAllLoadedFiles()
+          .filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt')
+          .sort((a, b) => a.path.length - b.path.length || a.path.localeCompare(b.path));
+        const discovered = folders[0];
+        if (!discovered) {
+          message.setText(t('notice.storageScanNotFound'));
+          return;
+        }
+        const oldPath = ATLAS_VTT_DIR;
+        setAtlasStoragePath(discovered.path);
+        app.saveLocalStorage(STORAGE_PATH_KEY, discovered.path);
+        app.workspace.trigger('atlas-vtt:storage-path-changed', oldPath, discovered.path);
+        finish(true);
+      });
+      const recreate = buttons.createEl('button', { text: t('notice.storageRecreate') });
       recreate.addEventListener('click', () => {
-        void ensureStorageFolder(app).then(() => finish(true)).catch((error: unknown) => {
+        void ensureStorageFolder(app).then(() => {
+          app.saveLocalStorage(STORAGE_PATH_KEY, ATLAS_VTT_DIR);
+          finish(true);
+        }).catch((error: unknown) => {
           console.error('[Atlas] Could not recreate its storage folder:', error);
           finish(false);
         });
@@ -154,12 +177,10 @@ export async function setAtlasStorageLocation(app: App, path: string): Promise<b
   }
   if (await hasAtlasStorage(app)) return false;
 
-  // Replay Obsidian's rename notifications so open views and path-bearing records follow the folder.
-  app.vault.trigger('rename', folder, oldPath);
-  for (const file of app.vault.getFiles().filter((entry) => entry.path.startsWith(`${normalized}/`))) {
-    app.vault.trigger('rename', file, oldPath + file.path.slice(normalized.length));
-  }
+  // This is a path selection, not a real vault rename. Notify Atlas' own listeners;
+  // synthesizing Obsidian's internal rename event makes its file-rename handler crash.
   setAtlasStoragePath(normalized);
   app.saveLocalStorage(STORAGE_PATH_KEY, normalized);
+  app.workspace.trigger('atlas-vtt:storage-path-changed', oldPath, normalized);
   return true;
 }
