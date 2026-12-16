@@ -1,8 +1,8 @@
 import { Modal, TFolder, type App } from 'obsidian';
 
 function notifyStoragePathChanged(app: App, oldPath: string, newPath: string): void {
-  const trigger = app.workspace.trigger as unknown as (name: string, ...data: unknown[]) => void;
-  trigger.call(app.workspace, 'atlas-vtt:storage-path-changed', oldPath, newPath);
+  const trigger = app.workspace.trigger.bind(app.workspace) as (name: string, ...data: unknown[]) => void;
+  trigger('atlas-vtt:storage-path-changed', oldPath, newPath);
 }
 import { ensureFolder } from './plugin/vaultFolders';
 import { ATLAS_VTT_DIR, setAtlasStoragePath } from './services/assetPaths';
