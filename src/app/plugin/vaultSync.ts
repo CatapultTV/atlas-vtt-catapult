@@ -1,4 +1,4 @@
-import { debounce, TFile, TFolder, type App, type Plugin } from 'obsidian';
+import { debounce, TFile, TFolder, type App, type EventRef, type Plugin } from 'obsidian';
 import { ATLAS_VTT_DIR, AssetService, type VaultReconciliation } from '../services/AssetService';
 import { FileReferenceService } from '../services/FileReferenceService';
 import { MapThumbnailService } from '../services/MapThumbnailService';
@@ -139,10 +139,14 @@ export function registerVaultSync(plugin: Plugin): void {
     app.workspace.trigger('atlas-vtt:refresh-assets');
     await Promise.all(views.map((view) => view.reloadAfterFolderMove?.()));
   };
+  const onAtlasStoragePathChanged = app.workspace.on as unknown as (
+    name: string,
+    callback: (oldPath: string, newPath: string) => void,
+  ) => EventRef;
   plugin.registerEvent(
-    app.workspace.on('atlas-vtt:storage-path-changed' as never, ((oldPath: string, newPath: string) => {
+    onAtlasStoragePathChanged.call(app.workspace, 'atlas-vtt:storage-path-changed', (oldPath, newPath) => {
       runInBackground(followStoragePathChange(oldPath, newPath), 'Following the selected Atlas storage folder');
-    }) as never)
+    })
   );
 
   plugin.register(assets.onReconciled((result) => runInBackground(followReconciliation(result), 'Following files moved outside Atlas')));
