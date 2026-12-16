@@ -29,7 +29,7 @@ import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
 import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
-import { pathAfterFolderRename } from './utils/pathAfterFolderRename';
+import { handleAtlasViewFolderRenamed } from './utils/atlasViewFolderRename';
 
 export { ATLAS_VIEW_TYPE };
 
@@ -558,30 +558,22 @@ export class AtlasView extends FileView {
     }
   }
 
-  /**
-   * Follows a renamed folder without reopening the view: scene references, every
-   * scene tab's path, and the active FileView file must all point at the new location.
-   */
+  /** Follows a renamed storage folder without reopening this view. */
   public handleFolderRenamed(oldPath: string, newPath: string): void {
-    runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
-
-    for (const tab of this.tabMetaStore.getState().tabs) {
-      const nextPath = pathAfterFolderRename(tab.filePath, oldPath, newPath);
-      if (nextPath) this.tabMetaStore.getState().updateTabFilePath(tab.filePath, nextPath, tab.displayName);
-    }
-
-    const nextPath = this.currentMapFilePath
-      ? pathAfterFolderRename(this.currentMapFilePath, oldPath, newPath)
-      : null;
-    if (nextPath) {
-      this.currentMapFilePath = nextPath;
-      const renamedFile = this.app.vault.getFileByPath(nextPath);
-      // Folder rename events can precede Obsidian indexing the moved child file.
-      // Keep the current FileView file until the new TFile is actually available.
-      if (renamedFile instanceof TFile) this.file = renamedFile;
-    }
-
-    this.app.workspace.requestSaveLayout();
+    handleAtlasViewFolderRenamed({
+      oldPath,
+      newPath,
+      tabMetaStore: this.tabMetaStore,
+      retargetRenamedFolder: () => runUntracked(
+        this.store,
+        () => this.store.getState().retargetRenamedFolder(oldPath, newPath),
+      ),
+      currentMapFilePath: this.currentMapFilePath,
+      setCurrentMapFilePath: (path) => { this.currentMapFilePath = path; },
+      getFileByPath: (path) => this.app.vault.getFileByPath(path),
+      setFile: (file) => { this.file = file; },
+      requestSaveLayout: () => this.app.workspace.requestSaveLayout(),
+    });
   }
 
   /**
