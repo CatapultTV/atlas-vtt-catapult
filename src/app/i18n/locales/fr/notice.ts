@@ -14,7 +14,9 @@ export const notice: Translation = {
   'notice.settingsUnread': 'Atlas n\'a pas pu lire son fichier de paramètres et utilise pour l\'instant les paramètres par défaut. Pour protéger le fichier, Atlas n\'enregistre aucun paramètre tant qu\'il ne peut pas le relire. Redémarrez Obsidian pour réessayer.',
   'notice.settingsBroken': 'Atlas n\'a pas pu lire son fichier de paramètres et l\'a déplacé vers {path} ; vos paramètres repartent de zéro.',
   'notice.storageMissingTitle': "Dossier de stockage Atlas introuvable",
-  'notice.storageMissingBody': "Atlas ne trouve pas son dossier de données à l’emplacement {path}. Recréez le dossier pour continuer, ou quittez Atlas jusqu’à sa restauration.",
+  'notice.storageMissingBody': 'Atlas ne trouve plus son dossier de données à l’emplacement {path}. Il a peut-être été déplacé. Voulez-vous rechercher le dossier dans le coffre ou le recréer à son dernier emplacement connu ?',
+  'notice.storageScan': 'Rechercher dans le coffre',
+  'notice.storageScanNotFound': 'Atlas n’a trouvé aucun dossier atlas-vtt. Vous pouvez le recréer à son dernier emplacement connu ou quitter Atlas.',
   'notice.storageRecreate': "Recréer le dossier",
   'notice.storageLeave': "Quitter Atlas",
 };
