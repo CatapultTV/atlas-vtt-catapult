@@ -619,9 +619,10 @@ export class AtlasView extends FileView {
   public async reloadAfterFolderMove(): Promise<void> {
     if (!(this.file instanceof TFile)) return;
     const activeTabId = this.tabMetaStore.getState().activeTabId;
+    if (activeTabId) this.saveViewportState(activeTabId);
     this._serviceManager.getMapService().suspendForRewrite();
     await this.flushPendingSaves();
-    if (!this.isViewClosing) await this.onLoadFile(this.file, activeTabId ? this.getState().viewportPerTab?.[activeTabId] : undefined);
+    if (!this.isViewClosing) await this.onLoadFile(this.file, activeTabId ? this.viewportCache.get(activeTabId) : undefined);
   }
 
   /**
