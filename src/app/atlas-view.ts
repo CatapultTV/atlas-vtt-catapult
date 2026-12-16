@@ -623,6 +623,16 @@ export class AtlasView extends FileView {
     this.showLoadedTab();
   }
 
+  /** Reloads the moved scene from disk after its stored references have been rewritten. */
+  public async reloadAfterFolderMove(): Promise<void> {
+    const state = this.getState();
+    const activeTabId = this.tabMetaStore.getState().activeTabId;
+    if (!(this.file instanceof TFile)) return;
+    this._serviceManager.getMapService().suspendForRewrite();
+    await this.flushPendingSaves();
+    await this.onLoadFile(this.file, activeTabId ? state.viewportPerTab?.[activeTabId] : undefined);
+  }
+
   /**
    * Open the scene browser via the plugin's global asset manager.
    */
