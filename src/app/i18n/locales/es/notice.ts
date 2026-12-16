@@ -14,7 +14,9 @@ export const notice: Translation = {
   'notice.settingsUnread': 'Atlas no pudo leer su archivo de ajustes y usa por ahora los ajustes predeterminados. Para proteger el archivo, Atlas no guarda ajustes hasta que pueda volver a leerlo. Reinicia Obsidian para intentarlo de nuevo.',
   'notice.settingsBroken': 'Atlas no pudo leer su archivo de ajustes y lo movió a {path}; tus ajustes empiezan de nuevo.',
   'notice.storageMissingTitle': "No se encuentra la carpeta de almacenamiento de Atlas",
-  'notice.storageMissingBody': "Atlas no puede encontrar su carpeta de datos en {path}. Vuelve a crearla para continuar o sal de Atlas hasta que la restaures.",
+  'notice.storageMissingBody': 'Atlas ya no puede encontrar su carpeta de datos en {path}. Es posible que se haya movido. ¿Quieres buscarla en la bóveda o volver a crearla en su última ubicación conocida?',
+  'notice.storageScan': 'Buscar en la bóveda',
+  'notice.storageScanNotFound': 'Atlas no ha encontrado ninguna carpeta atlas-vtt. Puedes volver a crearla en su última ubicación conocida o salir de Atlas.',
   'notice.storageRecreate': "Volver a crear carpeta",
   'notice.storageLeave': "Salir de Atlas",
 };
