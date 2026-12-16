@@ -11,6 +11,29 @@ vi.mock('../../src/app/stores/history', () => ({
 }));
 
 describe('Atlas tabs when their containing folder moves', () => {
+  it('keeps the current FileView file when Obsidian has not indexed the moved file yet', () => {
+    const oldPath = 'atlas-vtt/collections/c/scenes/Cave.atlasmap';
+    const oldFile = new TFile(oldPath);
+    const tabs = createTabMetaStore();
+    tabs.getState().addTab(oldPath, 'Cave');
+    const context = {
+      tabMetaStore: tabs,
+      store: { getState: () => ({ retargetRenamedFolder: vi.fn() }) },
+      currentMapFilePath: oldPath,
+      file: oldFile,
+      app: {
+        vault: { getFileByPath: () => null },
+        workspace: { requestSaveLayout: vi.fn() },
+      },
+    };
+    Object.setPrototypeOf(context, AtlasView.prototype);
+
+    AtlasView.prototype.handleFolderRenamed.call(context as unknown as AtlasView, 'atlas-vtt', 'Campaign/atlas-vtt');
+
+    expect(context.file).toBe(oldFile);
+    expect(context.currentMapFilePath).toBe('Campaign/atlas-vtt/collections/c/scenes/Cave.atlasmap');
+  });
+
   it('retargets every affected scene tab and the active file without reopening the view', () => {
     const oldFolder = 'atlas-vtt';
     const newFolder = 'Campaign/atlas-vtt';
