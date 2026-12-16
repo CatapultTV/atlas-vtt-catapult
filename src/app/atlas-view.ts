@@ -536,10 +536,6 @@ export class AtlasView extends FileView {
   }
 
   /**
-   * Update a tab's file path after a vault rename/move.
-   * Also updates the internal file reference if the renamed file is the active scene.
-   */
-  /**
    * Follows a vault rename: the open map's tokens and pins, its save target and
    * its tab. Without the new save target, the next autosave would recreate the
    * map under its old name.
@@ -625,12 +621,11 @@ export class AtlasView extends FileView {
 
   /** Reloads the moved scene from disk after its stored references have been rewritten. */
   public async reloadAfterFolderMove(): Promise<void> {
-    const state = this.getState();
-    const activeTabId = this.tabMetaStore.getState().activeTabId;
     if (!(this.file instanceof TFile)) return;
+    const activeTabId = this.tabMetaStore.getState().activeTabId;
     this._serviceManager.getMapService().suspendForRewrite();
     await this.flushPendingSaves();
-    await this.onLoadFile(this.file, activeTabId ? state.viewportPerTab?.[activeTabId] : undefined);
+    if (!this.isViewClosing) await this.onLoadFile(this.file, activeTabId ? this.getState().viewportPerTab?.[activeTabId] : undefined);
   }
 
   /**
