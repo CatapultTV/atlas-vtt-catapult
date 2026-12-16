@@ -147,8 +147,10 @@ describe('moving Atlas storage within the vault', () => {
 
     await moveInObsidian(device, ROOT, AWAY);
 
-    expect(view.handleFolderRenamed).toHaveBeenCalledWith(ROOT, AWAY);
-    expect(view.handleFileRenamed).toHaveBeenCalledWith(`${ROOT}/collections/Fen/scenes/Cave.atlasmap`, `${AWAY}/collections/Fen/scenes/Cave.atlasmap`, 'Cave');
+    // The storage-root event is handled as one operation. Child rename notifications
+    // must not be replayed individually after that root move.
+    expect(view.handleFolderRenamed).not.toHaveBeenCalled();
+    expect(view.handleFileRenamed).not.toHaveBeenCalled();
     expect(closeMapTab).not.toHaveBeenCalled();
   });
 
@@ -163,16 +165,19 @@ describe('moving Atlas storage within the vault', () => {
     expect((await device.assets.getAssets('Fen', 'map'))[0]?.mapFilePath).toBe('Archive/Games/atlas-vtt/assets/cave.webp');
   });
 
-  it('rediscovers the moved folder on startup when its remembered path no longer exists', async () => {
+  it('does not rediscover a missing remembered folder automatically on startup', async () => {
     const device = await library();
-    const before = (await assetsAt(device)).map((asset) => asset.id);
-
     await device.app.vault.adapter.rename(ROOT, AWAY);
-    const restarted = await restart(device);
+    const restarted = createInMemoryApp({ files: Object.fromEntries(device.files), folders: [...device.folders] });
+    for (const [key, value] of device.localStorage) restarted.app.saveLocalStorage(key, value);
 
-    expect(ATLAS_VTT_DIR).toBe(AWAY);
-    expect(restarted.localStorage.get('atlas-vtt:storage-path')).toBe(AWAY);
-    expect((await assetsAt(restarted)).map((asset) => asset.id)).toEqual(before);
+    const available = await initializeAtlasStorage(restarted.app);
+
+    expect(available).toBe(false);
+    expect(ATLAS_VTT_DIR).toBe(ROOT);
+    expect(restarted.folders.has(ROOT)).toBe(false);
+    expect(restarted.folders.has(AWAY)).toBe(true);
+    expect(restarted.localStorage.get('atlas-vtt:storage-path')).toBe(ROOT);
   });
 
   it('keeps paths outside Atlas unchanged when the storage folder moves', async () => {
