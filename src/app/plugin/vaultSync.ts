@@ -45,6 +45,9 @@ export function registerVaultSync(plugin: Plugin): void {
 
   /** Moves that reach the rest of the vault's references; one pass for every file of a renamed folder. */
   let pendingMoves: PathMove[] = [];
+  // Obsidian may emit rename events for every descendant after the storage root moves.
+  // Those child events are already covered by the root move and must not be replayed as separate moves.
+  let storageFolderMove: PathMove | null = null;
   const propagateMoves = (moves: readonly PathMove[]): Promise<void> => fileReferences.handleFilesMoved(moves);
   const flushMoves = (): void => {
     const moves = pendingMoves;
@@ -137,9 +140,9 @@ export function registerVaultSync(plugin: Plugin): void {
     await Promise.all(views.map((view) => view.reloadAfterFolderMove?.()));
   };
   plugin.registerEvent(
-    app.workspace.on('atlas-vtt:storage-path-changed', (oldPath: string, newPath: string) => {
+    app.workspace.on('atlas-vtt:storage-path-changed' as never, ((oldPath: string, newPath: string) => {
       runInBackground(followStoragePathChange(oldPath, newPath), 'Following the selected Atlas storage folder');
-    })
+    }) as never)
   );
 
   plugin.register(assets.onReconciled((result) => runInBackground(followReconciliation(result), 'Following files moved outside Atlas')));
@@ -147,7 +150,13 @@ export function registerVaultSync(plugin: Plugin): void {
   const libraryFolder = new LibraryFolderMoves();
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
+      const isStorageDescendant = storageFolderMove
+        && oldPath.startsWith(`${storageFolderMove.from}/`)
+        && file.path.startsWith(`${storageFolderMove.to}/`);
+      if (isStorageDescendant) return;
+      if (storageFolderMove) storageFolderMove = null;
       const movedAtlasStorage = file instanceof TFolder && followAtlasStorageMove(app, oldPath, file.path);
+      if (movedAtlasStorage) storageFolderMove = { from: oldPath, to: file.path };
       if (!movedAtlasStorage && libraryFolder.isLeaving(oldPath, file.path)) {
         // Atlas reads its library at its own place alone. Nothing follows a library that left, and nothing in it
         // is rewritten, so it is whole when the folder is back, also when Atlas does not see it come back.
