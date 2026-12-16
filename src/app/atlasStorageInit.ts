@@ -160,6 +160,7 @@ export function followAtlasStorageMove(app: App, oldPath: string, newPath: strin
   const next = suffix ? `${newPath}/${suffix}` : newPath;
   setAtlasStoragePath(next);
   app.saveLocalStorage(STORAGE_PATH_KEY, next);
+  app.workspace.trigger('atlas-vtt:storage-path-changed', current, next);
   return true;
 }
 
