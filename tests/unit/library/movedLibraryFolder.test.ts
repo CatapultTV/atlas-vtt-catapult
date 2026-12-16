@@ -120,10 +120,9 @@ describe('moving Atlas storage within the vault', () => {
     const device = await library();
     AssetService.resetInstance();
 
-    const originalLookup = device.app.vault.getAbstractFileByPath.bind(device.app.vault);
     const getAbstractFileByPath = vi.spyOn(device.app.vault, 'getAbstractFileByPath').mockImplementation((path: string) => {
       if ([ROOT, ROOT + '/assets', ROOT + '/collections'].includes(path)) return null;
-      return originalLookup(path);
+      return null;
     });
     const createFolder = vi.spyOn(device.app.vault, 'createFolder');
 
