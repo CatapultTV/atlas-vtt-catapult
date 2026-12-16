@@ -114,6 +114,34 @@ export function registerVaultSync(plugin: Plugin): void {
     app.workspace.trigger('atlas-vtt:refresh-assets');
     await getLoadedAtlasView(app)?.reloadAfterFolderMove();
   };
+  /** Applies a storage-path choice (vault scan or manual selection) to every open Atlas view. */
+  const followStoragePathChange = async (oldPath: string, newPath: string): Promise<void> => {
+    if (!oldPath || !newPath || oldPath === newPath) return;
+    const folderMove = { from: oldPath, to: newPath };
+    const moves = filesOfMovedFolders(app, [folderMove]);
+    const views: Array<{ handleFolderRenamed: (from: string, to: string) => void; reloadAfterFolderMove?: () => Promise<void> }> = [];
+    app.workspace.iterateAllLeaves((leaf) => {
+      const view = leaf.view as typeof leaf.view & {
+        handleFolderRenamed?: (from: string, to: string) => void;
+        reloadAfterFolderMove?: () => Promise<void>;
+      };
+      if (typeof view.handleFolderRenamed !== 'function') return;
+      view.handleFolderRenamed(oldPath, newPath);
+      views.push(view as typeof views[number]);
+    });
+    await fileReferences.handleFolderRenamed(oldPath, newPath);
+    if (moves.length > 0) await fileReferences.handleFilesMoved(moves);
+    await fileReferences.followMovedFolders([folderMove]);
+    await followScenesSnapshots();
+    app.workspace.trigger('atlas-vtt:refresh-assets');
+    await Promise.all(views.map((view) => view.reloadAfterFolderMove?.()));
+  };
+  plugin.registerEvent(
+    app.workspace.on('atlas-vtt:storage-path-changed', (oldPath: string, newPath: string) => {
+      runInBackground(followStoragePathChange(oldPath, newPath), 'Following the selected Atlas storage folder');
+    })
+  );
+
   plugin.register(assets.onReconciled((result) => runInBackground(followReconciliation(result), 'Following files moved outside Atlas')));
 
   const libraryFolder = new LibraryFolderMoves();
