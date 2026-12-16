@@ -550,7 +550,11 @@ export class AtlasView extends FileView {
 
     if (this.currentMapFilePath === oldPath) {
       this.currentMapFilePath = newPath;
-      this.file = this.app.vault.getFileByPath(newPath);
+      const renamedFile = this.app.vault.getFileByPath(newPath);
+      // Obsidian can deliver the folder event before its child files are indexed at
+      // their new paths. Never clear FileView.file during that interval: Obsidian's
+      // own subsequent child-rename callback expects it to remain a TFile.
+      if (renamedFile instanceof TFile) this.file = renamedFile;
     }
   }
 
@@ -571,7 +575,10 @@ export class AtlasView extends FileView {
       : null;
     if (nextPath) {
       this.currentMapFilePath = nextPath;
-      this.file = this.app.vault.getFileByPath(nextPath);
+      const renamedFile = this.app.vault.getFileByPath(nextPath);
+      // Folder rename events can precede Obsidian indexing the moved child file.
+      // Keep the current FileView file until the new TFile is actually available.
+      if (renamedFile instanceof TFile) this.file = renamedFile;
     }
 
     this.app.workspace.requestSaveLayout();
