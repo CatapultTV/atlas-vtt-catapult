@@ -167,9 +167,12 @@ describe('moving Atlas storage within the vault', () => {
 
   it('does not rediscover a missing remembered folder automatically on startup', async () => {
     const device = await library();
-    await device.app.vault.adapter.rename(ROOT, AWAY);
+    await moveInObsidian(device, ROOT, AWAY);
+
+    // Simulate reopening Obsidian with a stale last-known path but the moved folder present.
     const restarted = createInMemoryApp({ files: Object.fromEntries(device.files), folders: [...device.folders] });
-    for (const [key, value] of device.localStorage) restarted.app.saveLocalStorage(key, value);
+    restarted.folders.delete(ROOT);
+    restarted.app.saveLocalStorage('atlas-vtt:storage-path', ROOT);
 
     const available = await initializeAtlasStorage(restarted.app);
 
