@@ -121,7 +121,6 @@ export class AtlasView extends FileView {
   }
 
   // --- State Management ---
-
   async setState(state: unknown, result: ViewStateResult): Promise<void> {
     const rendererService = this._serviceManager.getRendererService();
 
@@ -274,7 +273,6 @@ export class AtlasView extends FileView {
         this.store.getState().setMapLoading(true, 0, t('view.initializing'));
       }
 
-
       // Initialize renderer
       const rendererService = this._serviceManager.getRendererService();
       const pixiApp = await rendererService.init(containerEl);
@@ -345,8 +343,6 @@ export class AtlasView extends FileView {
     // Clean up all services
     this._serviceManager.destroy();
   }
-
-
 
   // --- Tab Management ---
 
