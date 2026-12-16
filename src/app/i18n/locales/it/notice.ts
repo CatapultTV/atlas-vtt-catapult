@@ -14,7 +14,9 @@ export const notice = {
   'notice.settingsUnread': 'Atlas non è riuscito a leggere il suo file delle impostazioni e per ora usa le impostazioni predefinite. Per proteggere il file, Atlas non salva impostazioni finché non riesce a leggerlo di nuovo. Riavvia Obsidian per riprovare.',
   'notice.settingsBroken': 'Atlas non è riuscito a leggere il suo file delle impostazioni e lo ha spostato in {path}; le tue impostazioni ripartono da zero.',
   'notice.storageMissingTitle': 'Cartella di archiviazione di Atlas non trovata',
-  'notice.storageMissingBody': 'Atlas non riesce a trovare la cartella dei dati in {path}. Ricrea la cartella per continuare oppure esci da Atlas finché non la ripristini.',
+  'notice.storageMissingBody': 'Atlas non riesce più a trovare la cartella dei dati in {path}. Potrebbe essere stata spostata. Vuoi cercarla nel vault o ricrearla nell\'ultima posizione conosciuta?',
+  'notice.storageScan': 'Cerca nel vault',
+  'notice.storageScanNotFound': 'Atlas non ha trovato una cartella atlas-vtt. Puoi ricrearla nell\'ultima posizione conosciuta oppure uscire da Atlas.',
   'notice.storageRecreate': 'Ricrea cartella',
   'notice.storageLeave': 'Esci da Atlas',
 } satisfies Translation;
