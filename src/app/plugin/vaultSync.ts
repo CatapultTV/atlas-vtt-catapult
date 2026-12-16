@@ -51,14 +51,6 @@ export function registerVaultSync(plugin: Plugin): void {
     pendingMoves = [];
     runInBackground(propagateMoves(moves), 'Updating references to moved files');
   };
-  /** Folders renamed in this task, nested ones included: maps are read once for all of them. */
-  let pendingFolderMoves: PathMove[] = [];
-  const flushFolderMoves = (): void => {
-    const moves = pendingFolderMoves;
-    pendingFolderMoves = [];
-    runInBackground(fileReferences.followMovedFolders(moves), 'Updating references to moved folders');
-  };
-
   // Files deleted since the last check; a deleted map's thumbnail waits for it, since the map may have only moved.
   // Snapshots are never trashed here: a deletion may be another device's rename arriving in halves,
   // and a trash here would sync back to it. The device that deletes a scene trashes them.
@@ -109,6 +101,18 @@ export function registerVaultSync(plugin: Plugin): void {
     await followScenesSnapshots();
     app.workspace.trigger('atlas-vtt:refresh-assets');
   };
+
+  /** A folder move carries every file inside it; update the index and open views as one operation. */
+  const followFolderMove = async (from: string, to: string): Promise<void> => {
+    const folderMove = { from, to };
+    await fileReferences.handleFolderRenamed(from, to);
+    const moves = filesOfMovedFolders(app, [folderMove]);
+    if (moves.length > 0) await propagateMoves(moves);
+    await fileReferences.followMovedFolders([folderMove]);
+    await followScenesSnapshots();
+    app.workspace.trigger('atlas-vtt:refresh-assets');
+    await getLoadedAtlasView(app)?.reloadAfterFolderMove();
+  };
   plugin.register(assets.onReconciled((result) => runInBackground(followReconciliation(result), 'Following files moved outside Atlas')));
 
   const libraryFolder = new LibraryFolderMoves();
@@ -123,9 +127,7 @@ export function registerVaultSync(plugin: Plugin): void {
       } else if (file instanceof TFolder) {
         // The open map first, so its next autosave cannot write the old folder back.
         getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
-        runInBackground(fileReferences.handleFolderRenamed(oldPath, file.path), 'Following a renamed folder');
-        if (pendingFolderMoves.length === 0) queueMicrotask(flushFolderMoves);
-        pendingFolderMoves.push({ from: oldPath, to: file.path });
+        runInBackground(followFolderMove(oldPath, file.path), 'Following a renamed folder');
       } else if (file instanceof TFile) {
         // The open map first, so its next autosave cannot write the old paths back.
         getLoadedAtlasView(app)?.handleFileRenamed(oldPath, file.path, file.basename);
