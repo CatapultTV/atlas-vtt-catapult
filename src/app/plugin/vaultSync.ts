@@ -141,7 +141,7 @@ export function registerVaultSync(plugin: Plugin): void {
       if (view.reloadAfterFolderMove) await view.reloadAfterFolderMove();
     }
   };
-  const onAtlasStoragePathChanged = app.workspace.on as unknown as (
+  const onAtlasStoragePathChanged = app.workspace.on.bind(app.workspace) as unknown as (
     name: string,
     callback: (oldPath: string, newPath: string) => void,
   ) => EventRef;
