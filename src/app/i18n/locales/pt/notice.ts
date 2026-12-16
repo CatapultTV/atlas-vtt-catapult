@@ -14,7 +14,9 @@ export const notice: Translation = {
   'notice.settingsUnread': 'O Atlas não conseguiu ler o arquivo de configurações e usa por enquanto as configurações padrão. Para proteger o arquivo, o Atlas não salva configurações até conseguir lê-lo de novo. Reinicie o Obsidian para tentar de novo.',
   'notice.settingsBroken': 'O Atlas não conseguiu ler o arquivo de configurações e o moveu para {path}; suas configurações começam do zero.',
   'notice.storageMissingTitle': "Pasta de armazenamento do Atlas não encontrada",
-  'notice.storageMissingBody': "O Atlas não consegue encontrar a pasta de dados em {path}. Recrie a pasta para continuar ou saia do Atlas até a restaurar.",
+  'notice.storageMissingBody': 'O Atlas não consegue mais encontrar a pasta de dados em {path}. Ela pode ter sido movida. Deseja procurar a pasta no cofre ou recriá-la no último local conhecido?',
+  'notice.storageScan': 'Procurar no cofre',
+  'notice.storageScanNotFound': 'O Atlas não encontrou uma pasta atlas-vtt. Você pode recriá-la no último local conhecido ou sair do Atlas.',
   'notice.storageRecreate': "Recriar pasta",
   'notice.storageLeave': "Sair do Atlas",
 };
