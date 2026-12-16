@@ -14,7 +14,9 @@ export const notice: Translation = {
   'notice.settingsUnread': 'Atlas konnte seine Einstellungsdatei nicht lesen und nutzt vorerst die Standardeinstellungen. Damit die Datei erhalten bleibt, speichert Atlas keine Einstellungen, bis es die Datei wieder lesen kann. Starte Obsidian neu, um es erneut zu versuchen.',
   'notice.settingsBroken': 'Atlas konnte seine Einstellungsdatei nicht lesen und hat sie nach {path} verschoben; deine Einstellungen beginnen neu.',
   'notice.storageMissingTitle': "Atlas-Speicherordner nicht gefunden",
-  'notice.storageMissingBody': "Atlas kann seinen Datenordner unter {path} nicht finden. Erstelle den Ordner neu, um fortzufahren, oder verlasse Atlas, bis du ihn wiederhergestellt hast.",
-  'notice.storageRecreate': "Ordner neu erstellen",
+  'notice.storageMissingBody': 'Atlas kann seinen Datenordner unter {path} nicht mehr finden. Möglicherweise wurde er verschoben. Möchtest du den Tresor danach durchsuchen oder den Ordner am zuletzt bekannten Speicherort neu erstellen?',
+  'notice.storageScan': 'Tresor durchsuchen',
+  'notice.storageScanNotFound': 'Atlas konnte keinen atlas-vtt-Ordner finden. Du kannst ihn am zuletzt bekannten Speicherort neu erstellen oder Atlas verlassen.',
+  'notice.storageRecreate': 'Ordner neu erstellen',
   'notice.storageLeave': "Atlas verlassen",
 };
