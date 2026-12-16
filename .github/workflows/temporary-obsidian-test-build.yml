@@ -2,6 +2,9 @@ name: Temporary Obsidian Test Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/movable-atlas-storage-paths
 
 permissions:
   contents: read
