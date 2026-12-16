@@ -297,9 +297,10 @@ export class AssetService {
 
   private async initializeStorage(): Promise<void> {
     if (!await ensureAtlasStorageAvailable(this.app)) throw new Error('Atlas storage folder is unavailable');
-    await this.ensureDirectory(ATLAS_VTT_DIR);
-    await this.ensureDirectory(GLOBAL_ASSETS_DIR);
-    await this.ensureDirectory(COLLECTIONS_DIR);
+    // initializeAtlasStorage owns creation of the root and its standard folders.
+    // Rechecking them here can race an Obsidian folder rename: its index may
+    // briefly report the old path as missing and recreate it before the rename
+    // event updates ATLAS_VTT_DIR.
     await this.loadMetadata();
     await this.reconcileOnceVaultIsListed();
   }
