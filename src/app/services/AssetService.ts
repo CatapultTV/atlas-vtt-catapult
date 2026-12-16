@@ -297,10 +297,13 @@ export class AssetService {
 
   private async initializeStorage(): Promise<void> {
     if (!await ensureAtlasStorageAvailable(this.app)) throw new Error('Atlas storage folder is unavailable');
-    // initializeAtlasStorage owns creation of the root and its standard folders.
-    // Rechecking them here can race an Obsidian folder rename: its index may
-    // briefly report the old path as missing and recreate it before the rename
-    // event updates ATLAS_VTT_DIR.
+    // The vault index can briefly lag behind a folder rename. Check the
+    // adapter as well before creating anything, and stop if the root changes
+    // while initialization is awaiting Obsidian.
+    const storageRoot = ATLAS_VTT_DIR;
+    await this.ensureStorageDirectory(storageRoot, '');
+    await this.ensureStorageDirectory(storageRoot, 'assets');
+    await this.ensureStorageDirectory(storageRoot, 'collections');
     await this.loadMetadata();
     await this.reconcileOnceVaultIsListed();
   }
@@ -351,6 +354,15 @@ export class AssetService {
     if (!this.metadata) {
       await this.loadMetadata();
     }
+  }
+
+  private async ensureStorageDirectory(storageRoot: string, relativePath: string): Promise<void> {
+    if (ATLAS_VTT_DIR !== storageRoot) return;
+    const path = relativePath ? `${storageRoot}/${relativePath}` : storageRoot;
+    if (this.app.vault.getAbstractFileByPath(path)) return;
+    const stat = await this.app.vault.adapter.stat(path);
+    if (stat?.type === 'folder' || ATLAS_VTT_DIR !== storageRoot) return;
+    await this.app.vault.createFolder(path);
   }
 
   private async ensureDirectory(path: string): Promise<void> {
