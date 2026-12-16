@@ -137,7 +137,9 @@ export function registerVaultSync(plugin: Plugin): void {
     await fileReferences.followMovedFolders([folderMove]);
     await followScenesSnapshots();
     app.workspace.trigger('atlas-vtt:refresh-assets');
-    await Promise.all(views.map((view) => view.reloadAfterFolderMove?.()));
+    await Promise.all(views.map(async (view) => {
+      await view.reloadAfterFolderMove?.();
+    }));
   };
   const onAtlasStoragePathChanged = app.workspace.on as unknown as (
     name: string,
