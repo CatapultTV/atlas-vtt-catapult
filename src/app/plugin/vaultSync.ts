@@ -154,9 +154,12 @@ export function registerVaultSync(plugin: Plugin): void {
         if (oldPath === ATLAS_VTT_DIR) showNotice(t('index.folderMoved', { folder: ATLAS_VTT_DIR, path: file.path }), 0);
         if (isScenePath(oldPath)) closeMapTab(app, oldPath);
       } else if (file instanceof TFolder) {
-        // The open map first, so its next autosave cannot write the old folder back.
-        getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
-        runInBackground(followFolderMove(oldPath, file.path), 'Following a renamed folder');
+        // Storage moves are handled once for every open Atlas view by the storage-path event above.
+        // Other folder moves keep the ordinary single-folder reconciliation path.
+        if (!movedAtlasStorage) {
+          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
+          runInBackground(followFolderMove(oldPath, file.path), 'Following a renamed folder');
+        }
       } else if (file instanceof TFile) {
         // The open map first, so its next autosave cannot write the old paths back.
         getLoadedAtlasView(app)?.handleFileRenamed(oldPath, file.path, file.basename);
