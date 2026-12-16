@@ -14,7 +14,9 @@ export const notice = {
   'notice.settingsUnread': 'Atlas could not read its settings file and uses the default settings for now. To keep the file safe, Atlas will not save settings until it can read the file again. Restart Obsidian to try again.',
   'notice.settingsBroken': 'Atlas couldn\'t read its settings file and moved it to {path}; your settings start fresh.',
   'notice.storageMissingTitle': 'Atlas storage folder not found',
-  'notice.storageMissingBody': 'Atlas cannot find its data folder at {path}. Recreate the folder to continue, or leave Atlas until you restore it.',
+  'notice.storageMissingBody': 'Atlas can no longer find its data folder at {path}. It may have been moved. Would you like Atlas to scan the vault for it, or recreate it at its last known location?',
+  'notice.storageScan': 'Scan vault',
+  'notice.storageScanNotFound': 'Atlas could not find an atlas-vtt folder. You can recreate it at the last known location or leave Atlas.',
   'notice.storageRecreate': 'Recreate folder',
   'notice.storageLeave': 'Leave Atlas',
 } as const satisfies Record<string, Message>;
