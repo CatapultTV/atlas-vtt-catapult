@@ -1,4 +1,9 @@
 import { Modal, TFolder, type App } from 'obsidian';
+
+function notifyStoragePathChanged(app: App, oldPath: string, newPath: string): void {
+  const trigger = app.workspace.trigger as unknown as (name: string, ...data: unknown[]) => void;
+  trigger.call(app.workspace, 'atlas-vtt:storage-path-changed', oldPath, newPath);
+}
 import { ensureFolder } from './plugin/vaultFolders';
 import { ATLAS_VTT_DIR, setAtlasStoragePath } from './services/assetPaths';
 import { t } from './i18n';
@@ -25,7 +30,7 @@ export async function hasAtlasStorage(app: App): Promise<boolean> {
 
 /**
  * Selects Atlas' storage root once at startup. A saved path is trusted when it still exists;
- * only a missing saved path causes a single vault-wide folder lookup.
+ * a missing saved path is preserved for the explicit recovery prompt; it is never scanned or recreated here.
  */
 export async function initializeAtlasStorage(app: App): Promise<boolean> {
   let initialization = storageInitializations.get(app);
@@ -122,7 +127,7 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
         const oldPath = ATLAS_VTT_DIR;
         setAtlasStoragePath(discovered.path);
         app.saveLocalStorage(STORAGE_PATH_KEY, discovered.path);
-        app.workspace.trigger('atlas-vtt:storage-path-changed' as never, oldPath, discovered.path);
+        notifyStoragePathChanged(app, oldPath, discovered.path);
         finish(true);
       });
       const recreate = buttons.createEl('button', { text: t('notice.storageRecreate') });
@@ -160,7 +165,7 @@ export function followAtlasStorageMove(app: App, oldPath: string, newPath: strin
   const next = suffix ? `${newPath}/${suffix}` : newPath;
   setAtlasStoragePath(next);
   app.saveLocalStorage(STORAGE_PATH_KEY, next);
-  app.workspace.trigger('atlas-vtt:storage-path-changed' as never, current, next);
+  notifyStoragePathChanged(app, current, next);
   return true;
 }
 
@@ -182,6 +187,6 @@ export async function setAtlasStorageLocation(app: App, path: string): Promise<b
   // synthesizing Obsidian's internal rename event makes its file-rename handler crash.
   setAtlasStoragePath(normalized);
   app.saveLocalStorage(STORAGE_PATH_KEY, normalized);
-  app.workspace.trigger('atlas-vtt:storage-path-changed' as never, oldPath, normalized);
+  notifyStoragePathChanged(app, oldPath, normalized);
   return true;
 }
