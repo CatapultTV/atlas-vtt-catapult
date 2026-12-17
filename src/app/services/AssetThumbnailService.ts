@@ -76,6 +76,18 @@ export class AssetThumbnailService {
   private recordTimer: number | null = null;
   private storagePathUnsubscribe: (() => void) | null = null;
 
+  /** Releases the storage-path listener and pending timers when the plugin unloads. */
+  dispose(): void {
+    this.storagePathUnsubscribe?.();
+    this.storagePathUnsubscribe = null;
+    if (this.announceTimer !== null) window.clearTimeout(this.announceTimer);
+    if (this.recordTimer !== null) window.clearTimeout(this.recordTimer);
+    this.announceTimer = null;
+    this.recordTimer = null;
+    this.queue = [];
+    this.queued.clear();
+  }
+
   static getInstance(app: App, assets: AssetService): AssetThumbnailService {
     let instance = AssetThumbnailService.instances.get(app);
     if (!instance) {
