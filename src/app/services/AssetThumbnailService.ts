@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
-import { ATLAS_VTT_DIR, onAtlasStoragePathChange } from './assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, onAtlasStoragePathChange } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
 import { renderThumbnail, type ThumbnailSpec } from '../imageProcessing/imageProcessing';
@@ -74,6 +74,7 @@ export class AssetThumbnailService {
   private held = false;
   private announceTimer: number | null = null;
   private recordTimer: number | null = null;
+  private storagePathUnsubscribe: (() => void) | null = null;
 
   static getInstance(app: App, assets: AssetService): AssetThumbnailService {
     let instance = AssetThumbnailService.instances.get(app);
@@ -88,7 +89,22 @@ export class AssetThumbnailService {
     private readonly app: App,
     private readonly assets: AssetService,
     private readonly render: ThumbnailRenderer = (source, size) => renderThumbnail(source, { ...THUMBNAIL_SPEC, size }),
-  ) {}
+  ) {
+    this.storagePathUnsubscribe = onAtlasStoragePathChange(() => {
+      // Work queued for the previous root is no longer valid. In-flight jobs
+      // check the revision before writing or announcing their result.
+      this.queue = [];
+      this.queued.clear();
+      this.failedImages.clear();
+      this.unannounced = [];
+      this.unrecorded.clear();
+      this.made.clear();
+      if (this.announceTimer !== null) window.clearTimeout(this.announceTimer);
+      if (this.recordTimer !== null) window.clearTimeout(this.recordTimer);
+      this.announceTimer = null;
+      this.recordTimer = null;
+    });
+  }
 
   /** Vault path of the thumbnail that belongs to `imagePath` in the format of `extension`, whether or not it exists yet. */
   thumbnailPathFor(imagePath: string, extension: DerivedFormat = 'webp'): string {
@@ -115,15 +131,19 @@ export class AssetThumbnailService {
   async createForImage(imagePath: string): Promise<string> {
     const image = this.app.vault.getAbstractFileByPath(imagePath);
     if (!(image instanceof TFile)) throw new Error(`Image not found: ${imagePath}`);
+    const revision = getAtlasStorageRevision();
     const bytes = await this.app.vault.readBinary(image);
     const source = isVideoMapPath(imagePath) ? await videoPosterBlob(bytes, videoMimeType(imagePath)) : new Blob([bytes]);
-    return this.storeForImage(imagePath, await this.render(source, THUMBNAIL_SIZE));
+    const thumbnail = await this.render(source, THUMBNAIL_SIZE);
+    this.assertStorageRevision(revision);
+    return this.storeForImage(imagePath, thumbnail, revision);
   }
 
   /** Writes the thumbnail of the image at `imagePath` under the extension of its format, returning the thumbnail's path. */
-  private async storeForImage(imagePath: string, thumbnail: ArrayBuffer): Promise<string> {
+  private async storeForImage(imagePath: string, thumbnail: ArrayBuffer, revision = getAtlasStorageRevision()): Promise<string> {
     const thumbnailPath = this.thumbnailPathFor(imagePath, derivedImageExtension(thumbnail));
-    await this.writeThumbnail(thumbnailPath, thumbnail);
+    this.assertStorageRevision(revision);
+    await this.writeThumbnail(thumbnailPath, thumbnail, revision);
     return thumbnailPath;
   }
 
@@ -134,8 +154,11 @@ export class AssetThumbnailService {
    */
   async tryThumbnailForImage(imagePath: string, thumbnail: Blob | null): Promise<string | undefined> {
     if (!thumbnail) return this.tryCreateForImage(imagePath);
+    const revision = getAtlasStorageRevision();
     try {
-      return await this.storeForImage(imagePath, await thumbnail.arrayBuffer());
+      const bytes = await thumbnail.arrayBuffer();
+      this.assertStorageRevision(revision);
+      return await this.storeForImage(imagePath, bytes, revision);
     } catch (error) {
       console.error('[AssetThumbnailService] Could not store thumbnail for', imagePath, error);
       return undefined;
@@ -155,8 +178,15 @@ export class AssetThumbnailService {
 
   /** Like `createForImage`, but a failure is logged and leaves the asset for the background pass. */
   async tryCreateForImage(imagePath: string): Promise<string | undefined> {
+    const revision = getAtlasStorageRevision();
     try {
-      return await this.createForImage(imagePath);
+      const image = this.app.vault.getAbstractFileByPath(imagePath);
+      if (!(image instanceof TFile)) throw new Error(`Image not found: ${imagePath}`);
+      const bytes = await this.app.vault.readBinary(image);
+      const source = isVideoMapPath(imagePath) ? await videoPosterBlob(bytes, videoMimeType(imagePath)) : new Blob([bytes]);
+      const rendered = await this.render(source, THUMBNAIL_SIZE);
+      this.assertStorageRevision(revision);
+      return await this.storeForImage(imagePath, rendered, revision);
     } catch (error) {
       console.error('[AssetThumbnailService] Could not create thumbnail for', imagePath, error);
       return undefined;
@@ -229,8 +259,10 @@ export class AssetThumbnailService {
   }
 
   private async generate(asset: ThumbnailAsset): Promise<void> {
+    const revision = getAtlasStorageRevision();
     const imagePath = sourceImagePath(asset);
     const thumbnailPath = await this.tryCreateForImage(imagePath);
+    if (getAtlasStorageRevision() !== revision) return;
     this.unannounced.push({ id: asset.id, thumbnailPath: thumbnailPath ?? null });
     this.announceTimer ??= window.setTimeout(() => this.announce(), ANNOUNCE_DELAY_MS);
     if (!thumbnailPath) {
@@ -257,10 +289,13 @@ export class AssetThumbnailService {
     if (this.recordTimer !== null) window.clearTimeout(this.recordTimer);
     this.recordTimer = null;
     if (this.unrecorded.size === 0) return;
+    const revision = getAtlasStorageRevision();
     const byId = new Map(this.unrecorded);
     this.unrecorded.clear();
     try {
+      if (getAtlasStorageRevision() !== revision) return;
       await this.assets.rewriteAssets((asset) => {
+        if (getAtlasStorageRevision() !== revision) return false;
         const thumbnailPath = byId.get(asset.id);
         if ((asset.type !== 'token' && asset.type !== 'map') || !thumbnailPath) return false;
         asset.thumbnailPath = thumbnailPath;
@@ -271,13 +306,22 @@ export class AssetThumbnailService {
     }
   }
 
-  private async writeThumbnail(path: string, content: ArrayBuffer): Promise<void> {
+  private assertStorageRevision(revision: number): void {
+    if (getAtlasStorageRevision() !== revision) throw new Error('Atlas storage moved while a thumbnail was being generated');
+  }
+
+  private async writeThumbnail(path: string, content: ArrayBuffer, revision: number): Promise<void> {
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) {
       await this.app.vault.modifyBinary(existing, content);
       return;
     }
+    this.assertStorageRevision(revision);
+    const storageRoot = ATLAS_VTT_DIR;
+    if ((await this.app.vault.adapter.stat(storageRoot))?.type !== 'folder') return;
+    this.assertStorageRevision(revision);
     await ensureFolder(this.app, THUMBNAIL_DIR);
+    this.assertStorageRevision(revision);
     await this.app.vault.createBinary(path, content);
   }
 }
