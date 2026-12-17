@@ -31,6 +31,7 @@ function nextUpdates(service: AssetThumbnailService): Promise<ThumbnailUpdate[]>
 
 describe('AssetThumbnailService', () => {
   beforeEach(() => {
+    setAtlasStoragePath('atlas-vtt');
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -60,12 +61,14 @@ describe('AssetThumbnailService', () => {
     service.ensureThumbnails([goblin]);
 
     await vi.waitFor(() => expect(render).toHaveBeenCalled());
+    await app.vault.createFolder('Untitled');
+    await app.vault.adapter.rename('atlas-vtt', 'Untitled/atlas-vtt');
     setAtlasStoragePath('Untitled/atlas-vtt');
     finishRender();
     await new Promise((resolve) => setTimeout(resolve, 30));
 
-    expect(files.has('atlas-vtt/assets/thumbnails/goblin-')).toBe(false);
-    expect([...files.keys()].some((path) => path.startsWith('atlas-vtt/assets/thumbnails/'))).toBe(false);
+    expect([...files.keys()].some((path) => path.startsWith('atlas-vtt/'))).toBe(false);
+    expect([...files.keys()].some((path) => path.startsWith('Untitled/atlas-vtt/assets/thumbnails/'))).toBe(false);
     expect(app.vault.createFolder).not.toHaveBeenCalledWith('atlas-vtt');
     expect(app.vault.createBinary).not.toHaveBeenCalled();
   });
