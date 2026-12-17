@@ -7,7 +7,7 @@ function notifyStoragePathChanged(app: App, oldPath: string, newPath: string): v
   workspace.trigger('atlas-vtt:storage-path-changed', oldPath, newPath);
 }
 import { ensureFolder } from './plugin/vaultFolders';
-import { ATLAS_VTT_DIR, setAtlasStoragePath } from './services/assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, setAtlasStoragePath } from './services/assetPaths';
 import { t } from './i18n';
 
 const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
@@ -15,14 +15,17 @@ const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
 let missingPrompt: Promise<boolean> | null = null;
 const storageInitializations = new WeakMap<App, Promise<boolean>>();
 
-async function ensureStorageFolder(app: App): Promise<void> {
-  let current = '';
-  for (const segment of ATLAS_VTT_DIR.split('/').filter(Boolean)) {
-    current = current ? `${current}/${segment}` : segment;
-    await ensureFolder(app, current);
-  }
-  await ensureFolder(app, `${ATLAS_VTT_DIR}/assets`);
-  await ensureFolder(app, `${ATLAS_VTT_DIR}/collections`);
+async function ensureStorageFolder(app: App): Promise<boolean> {
+  const storageRoot = ATLAS_VTT_DIR;
+  const revision = getAtlasStorageRevision();
+  await ensureFolder(app, storageRoot);
+  if (getAtlasStorageRevision() !== revision) return false;
+  if ((await app.vault.adapter.stat(storageRoot))?.type !== 'folder') return false;
+
+  await ensureFolder(app, `${storageRoot}/assets`);
+  if (getAtlasStorageRevision() !== revision) return false;
+  await ensureFolder(app, `${storageRoot}/collections`);
+  return getAtlasStorageRevision() === revision;
 }
 
 /** Whether the configured storage root currently exists as a folder in the vault. */
@@ -77,7 +80,7 @@ async function initializeAtlasStorageOnce(app: App): Promise<boolean> {
 
   // A first-time installation has no remembered location and no existing Atlas folder.
   setAtlasStoragePath('atlas-vtt');
-  await ensureStorageFolder(app);
+  if (!await ensureStorageFolder(app)) return false;
   app.saveLocalStorage(STORAGE_PATH_KEY, ATLAS_VTT_DIR);
   return false;
 }
@@ -134,7 +137,8 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       });
       const recreate = buttons.createEl('button', { text: t('notice.storageRecreate') });
       recreate.addEventListener('click', () => {
-        void ensureStorageFolder(app).then(() => {
+        void ensureStorageFolder(app).then((created) => {
+          if (!created) return;
           app.saveLocalStorage(STORAGE_PATH_KEY, ATLAS_VTT_DIR);
           finish(true);
         }).catch((error: unknown) => {
