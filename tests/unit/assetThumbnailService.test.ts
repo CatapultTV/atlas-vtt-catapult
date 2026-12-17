@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService, type MapAsset, type TokenAsset } from '../../src/app/services/AssetService';
 import { THUMBNAIL_DIR, THUMBNAIL_SIZE, AssetThumbnailService, type ThumbnailUpdate } from '../../src/app/services/AssetThumbnailService';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { setAtlasStoragePath } from '../../src/app/services/assetPaths';
 import { hashStrings } from '../helpers/hashCorpus';
 import { pathDigest as frozenPathDigest, thumbnailPathFor as frozenThumbnailPathFor } from '../oracles/helperBaseline/thumbnailDigest';
 
@@ -47,6 +48,26 @@ describe('AssetThumbnailService', () => {
     const stored = await assets.getAssetById(goblin.id);
     expect(stored?.type === 'token' && stored.thumbnailPath).toBe(update?.thumbnailPath);
     expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards an in-flight thumbnail when storage moves and never recreates the previous root', async () => {
+    const { app, files, assets, goblin } = await setup();
+    let finishRender = (): void => undefined;
+    const render = vi.fn(() => new Promise<ArrayBuffer>((resolve) => {
+      finishRender = () => resolve(new TextEncoder().encode('stale-thumbnail').buffer as ArrayBuffer);
+    }));
+    const service = new AssetThumbnailService(app, assets, render);
+    service.ensureThumbnails([goblin]);
+
+    await vi.waitFor(() => expect(render).toHaveBeenCalled());
+    setAtlasStoragePath('Untitled/atlas-vtt');
+    finishRender();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(files.has('atlas-vtt/assets/thumbnails/goblin-')).toBe(false);
+    expect([...files.keys()].some((path) => path.startsWith('atlas-vtt/assets/thumbnails/'))).toBe(false);
+    expect(app.vault.createFolder).not.toHaveBeenCalledWith('atlas-vtt');
+    expect(app.vault.createBinary).not.toHaveBeenCalled();
   });
 
   it('skips tokens whose thumbnail already exists', async () => {
