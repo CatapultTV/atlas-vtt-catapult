@@ -302,7 +302,6 @@ export class AssetService {
     // adapter as well before creating anything, and stop if the root changes
     // while initialization is awaiting Obsidian.
     const storageRoot = ATLAS_VTT_DIR;
-    await ensureStorageDirectory(this.app, storageRoot, '');
     await ensureStorageDirectory(this.app, storageRoot, 'assets');
     await ensureStorageDirectory(this.app, storageRoot, 'collections');
     await this.loadMetadata();
