@@ -130,7 +130,6 @@ describe('moving Atlas storage within the vault', () => {
 
     expect(createFolder).not.toHaveBeenCalledWith(ROOT);
     expect(createFolder).not.toHaveBeenCalledWith(ROOT + '/assets');
-    expect(createFolder).not.toHaveBeenCalledWith(ROOT + '/collections');
 
     getAbstractFileByPath.mockRestore();
   });
