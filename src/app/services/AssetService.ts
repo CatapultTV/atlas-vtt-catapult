@@ -22,6 +22,7 @@ import { isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGu
 import { groupLegacyTags, hasAssetTag, tagGroupOf, tagKey, type TagGroup } from './tagGroups';
 import { t } from '../i18n';
 import { ensureAtlasStorageAvailable } from '../atlasStorageInit';
+import { ensureStorageDirectory } from './ensureStorageDirectory';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
@@ -301,9 +302,9 @@ export class AssetService {
     // adapter as well before creating anything, and stop if the root changes
     // while initialization is awaiting Obsidian.
     const storageRoot = ATLAS_VTT_DIR;
-    await this.ensureStorageDirectory(storageRoot, '');
-    await this.ensureStorageDirectory(storageRoot, 'assets');
-    await this.ensureStorageDirectory(storageRoot, 'collections');
+    await ensureStorageDirectory(this.app, storageRoot, '');
+    await ensureStorageDirectory(this.app, storageRoot, 'assets');
+    await ensureStorageDirectory(this.app, storageRoot, 'collections');
     await this.loadMetadata();
     await this.reconcileOnceVaultIsListed();
   }
@@ -354,15 +355,6 @@ export class AssetService {
     if (!this.metadata) {
       await this.loadMetadata();
     }
-  }
-
-  private async ensureStorageDirectory(storageRoot: string, relativePath: string): Promise<void> {
-    if (ATLAS_VTT_DIR !== storageRoot) return;
-    const path = relativePath ? `${storageRoot}/${relativePath}` : storageRoot;
-    if (this.app.vault.getAbstractFileByPath(path)) return;
-    const stat = await this.app.vault.adapter.stat(path);
-    if (stat?.type === 'folder' || ATLAS_VTT_DIR !== storageRoot) return;
-    await this.app.vault.createFolder(path);
   }
 
   private async ensureDirectory(path: string): Promise<void> {
