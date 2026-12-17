@@ -4,12 +4,19 @@ export let COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
 export let GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
 
 const storagePathListeners = new Set<(path: string) => void>();
+let storagePathRevision = 0;
+
+/** Changes whenever Atlas' storage root changes, invalidating work started against the previous path. */
+export function getAtlasStorageRevision(): number {
+  return storagePathRevision;
+}
 
 /** Changes the one root every Atlas-owned vault path is built from. */
 export function setAtlasStoragePath(path: string): void {
   const normalized = path.replace(/^\/+|\/+$/g, '');
   if (!normalized || normalized.split('/').at(-1) !== 'atlas-vtt' || normalized === ATLAS_VTT_DIR) return;
   ATLAS_VTT_DIR = normalized;
+  storagePathRevision += 1;
   COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
   GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
   for (const listener of [...storagePathListeners]) listener(ATLAS_VTT_DIR);
