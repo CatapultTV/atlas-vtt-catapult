@@ -10,7 +10,7 @@ import { SerialLock } from '../utils/serialLock';
 import { runInBackground } from '../utils/backgroundTask';
 import { preserveUnreadableMetadata, readStoredMetadata, type StoredMetadata } from './assetMetadataFile';
 import { collectionNameKey, uniqueCollectionName } from './collectionNaming';
-import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR } from './assetPaths';
+import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
 import { planFolderNameFixes } from './collectionFolderNames';
 import { migrateInstallRecords } from './collectionBundle/installRecord';
 import { createCollectionRecord, derivedCollectionRecord, defaultCollectionIdOf, forgetCollection, INITIAL_COLLECTION_ID, moveCollectionRecord, numberedCollectionName, prettifyIdentifier } from './collectionRecords';
@@ -356,34 +356,45 @@ export class AssetService {
     }
   }
 
-  private async ensureDirectory(path: string): Promise<void> {
+  private async ensureDirectory(path: string, expectedRevision = getAtlasStorageRevision()): Promise<void> {
+    const storageRoot = ATLAS_VTT_DIR;
+    // Asset directories must only ever be created below the currently existing storage root.
+    // A queued operation may still carry a path captured before the user moved that root.
+    if (getAtlasStorageRevision() !== expectedRevision || !path.startsWith(`${storageRoot}/`)) return;
+    if ((await this.app.vault.adapter.stat(storageRoot))?.type !== 'folder') return;
+    if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== storageRoot) return;
+
     try {
-      const folder = this.app.vault.getAbstractFileByPath(path);
-      if (!folder) {
-        // Only create if it doesn't exist
-        await this.app.vault.createFolder(path);
-      }
+      if (this.app.vault.getAbstractFileByPath(path)) return;
+      if ((await this.app.vault.adapter.stat(path))?.type === 'folder') return;
+      if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== storageRoot) return;
+      await this.app.vault.createFolder(path);
     } catch (e) {
-      // Silently handle "folder already exists" errors
       if (e instanceof Error && !e.message.includes('already exists')) {
         console.error('[AssetService] Error creating folder:', path, e);
       }
     }
   }
 
-  private async ensureDirectoryViaAdapter(path: string): Promise<void> {
+  private async ensureDirectoryViaAdapter(path: string, expectedRevision = getAtlasStorageRevision()): Promise<void> {
+    const storageRoot = ATLAS_VTT_DIR;
+    if (getAtlasStorageRevision() !== expectedRevision || !path.startsWith(`${storageRoot}/`)) return;
+    if ((await this.app.vault.adapter.stat(storageRoot))?.type !== 'folder') return;
+    if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== storageRoot) return;
     await ensureAdapterFolder(this.app, path);
   }
 
   private async ensureCollectionStructure(collectionName: string): Promise<void> {
-    const collectionPath = `${COLLECTIONS_DIR}/${collectionName}`;
-    await this.ensureDirectory(collectionPath);
-    
-    // Ensure all subdirectories exist ('assets' is global, not per collection)
+    const storageRoot = ATLAS_VTT_DIR;
+    const revision = getAtlasStorageRevision();
+    const collectionPath = `${storageRoot}/collections/${collectionName}`;
+    await this.ensureDirectory(collectionPath, revision);
+
+    // Ensure all subdirectories exist ('assets' is global, not per collection).
     const subdirs = ['tokens', 'notes', 'statblocks', 'maps', 'characters', 'scenes', 'encounters', 'players'];
     for (const subdir of subdirs) {
-      const subdirPath = `${collectionPath}/${subdir}`;
-      await this.ensureDirectory(subdirPath);
+      if (getAtlasStorageRevision() !== revision || ATLAS_VTT_DIR !== storageRoot) return;
+      await this.ensureDirectory(`${collectionPath}/${subdir}`, revision);
     }
   }
 
