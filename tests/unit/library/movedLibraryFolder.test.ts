@@ -160,6 +160,17 @@ describe('moving Atlas storage within the vault', () => {
     expect((await device.assets.getAssets('Fen', 'token'))[0]).toMatchObject({ imagePath: `${AWAY}/collections/Fen/tokens/hag.webp` });
   });
 
+  it('creates new collections only below the moved storage root', async () => {
+    const device = await library();
+
+    await moveInObsidian(device, ROOT, AWAY);
+    await device.assets.createCollection('After Move');
+
+    expect(device.folders.has(ROOT)).toBe(false);
+    expect(device.folders.has(`${AWAY}/collections/After Move`)).toBe(true);
+    expect([...device.folders].some((path) => path.startsWith(`${ROOT}/`))).toBe(false);
+  });
+
   it('updates the open Atlas view in place rather than closing its scene', async () => {
     const device = await library();
 
