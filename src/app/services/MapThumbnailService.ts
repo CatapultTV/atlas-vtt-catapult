@@ -1,5 +1,5 @@
 import { App, TFile } from 'obsidian';
-import { ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, isAtlasStorageRecoveryPaused } from './assetPaths';
 import { Application, Container, Rectangle, type Texture } from 'pixi.js';
 import { mapThumbnailPath } from '../utils/dataFileMigration';
 import { contextLost } from '../pixi/lighting/engine/gpu';
@@ -152,12 +152,12 @@ export class MapThumbnailService {
     const storageRoot = ATLAS_VTT_DIR;
     const revision = getAtlasStorageRevision();
     // A render may finish after its map was moved. Never let that stale result recreate its old parent folders.
-    if (!mapPath.startsWith(`${storageRoot}/`) || !(this.app.vault.getAbstractFileByPath(mapPath) instanceof TFile)) return;
+    if (isAtlasStorageRecoveryPaused() || !mapPath.startsWith(`${storageRoot}/`) || !(this.app.vault.getAbstractFileByPath(mapPath) instanceof TFile)) return;
     const thumbnailPath = mapThumbnailPath(mapPath);
     if (!thumbnailPath.startsWith(`${storageRoot}/`)) return;
     const existing = this.app.vault.getAbstractFileByPath(thumbnailPath);
     const { adapter } = this.app.vault;
-    const stillCurrent = (): boolean => getAtlasStorageRevision() === revision && ATLAS_VTT_DIR === storageRoot;
+    const stillCurrent = (): boolean => !isAtlasStorageRecoveryPaused() && getAtlasStorageRevision() === revision && ATLAS_VTT_DIR === storageRoot;
     if (!stillCurrent()) return;
 
     // Thumbnails of scenes in a collection's maps folder live in the hidden data folder, which only the adapter sees.
