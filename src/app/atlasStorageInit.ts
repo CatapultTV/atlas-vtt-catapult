@@ -123,6 +123,7 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
   // Obsidian can report the old folder as deleted before the move is fully visible.
   // Pause storage writers while the rename settles, then discover the moved folder.
   await waitForStorageMove();
+  if (missingPrompt) return missingPrompt;
   const movedFolder = findAtlasStorageFolder(app, missingPath);
   if (movedFolder) {
     const oldPath = ATLAS_VTT_DIR;
@@ -154,7 +155,7 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       const buttons = modal.contentEl.createDiv({ cls: 'modal-button-container' });
       const scan = buttons.createEl('button', { text: t('notice.storageScan'), cls: 'mod-cta' });
       scan.addEventListener('click', () => {
-        const discovered = findAtlasStorageFolder(app);
+        const discovered = findAtlasStorageFolder(app, ATLAS_VTT_DIR);
         if (!discovered) {
           message.setText(t('notice.storageScanNotFound'));
           return;
