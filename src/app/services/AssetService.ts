@@ -23,6 +23,7 @@ import { groupLegacyTags, hasAssetTag, tagGroupOf, tagKey, type TagGroup } from 
 import { t } from '../i18n';
 import { ensureAtlasStorageAvailable } from '../atlasStorageInit';
 import { ensureStorageDirectory } from './ensureStorageDirectory';
+import { ensureAssetDirectory, ensureAssetDirectoryViaAdapter, ensureAssetCollectionStructure } from './assetStorageDirectories';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
@@ -357,45 +358,15 @@ export class AssetService {
   }
 
   private async ensureDirectory(path: string, expectedRevision = getAtlasStorageRevision()): Promise<void> {
-    const storageRoot = ATLAS_VTT_DIR;
-    // Asset directories must only ever be created below the currently existing storage root.
-    // A queued operation may still carry a path captured before the user moved that root.
-    if (getAtlasStorageRevision() !== expectedRevision || !path.startsWith(`${storageRoot}/`)) return;
-    if ((await this.app.vault.adapter.stat(storageRoot))?.type !== 'folder') return;
-    if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== storageRoot) return;
-
-    try {
-      if (this.app.vault.getAbstractFileByPath(path)) return;
-      if ((await this.app.vault.adapter.stat(path))?.type === 'folder') return;
-      if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== storageRoot) return;
-      await this.app.vault.createFolder(path);
-    } catch (e) {
-      if (e instanceof Error && !e.message.includes('already exists')) {
-        console.error('[AssetService] Error creating folder:', path, e);
-      }
-    }
+    await ensureAssetDirectory(this.app, path, expectedRevision);
   }
 
   private async ensureDirectoryViaAdapter(path: string, expectedRevision = getAtlasStorageRevision()): Promise<void> {
-    const storageRoot = ATLAS_VTT_DIR;
-    if (getAtlasStorageRevision() !== expectedRevision || !path.startsWith(`${storageRoot}/`)) return;
-    if ((await this.app.vault.adapter.stat(storageRoot))?.type !== 'folder') return;
-    if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== storageRoot) return;
-    await ensureAdapterFolder(this.app, path);
+    await ensureAssetDirectoryViaAdapter(this.app, path, expectedRevision);
   }
 
   private async ensureCollectionStructure(collectionName: string): Promise<void> {
-    const storageRoot = ATLAS_VTT_DIR;
-    const revision = getAtlasStorageRevision();
-    const collectionPath = `${storageRoot}/collections/${collectionName}`;
-    await this.ensureDirectory(collectionPath, revision);
-
-    // Ensure all subdirectories exist ('assets' is global, not per collection).
-    const subdirs = ['tokens', 'notes', 'statblocks', 'maps', 'characters', 'scenes', 'encounters', 'players'];
-    for (const subdir of subdirs) {
-      if (getAtlasStorageRevision() !== revision || ATLAS_VTT_DIR !== storageRoot) return;
-      await this.ensureDirectory(`${collectionPath}/${subdir}`, revision);
-    }
+    await ensureAssetCollectionStructure(this.app, collectionName);
   }
 
   private getAssetPath(asset: Asset): string {
