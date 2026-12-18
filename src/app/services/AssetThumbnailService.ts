@@ -1,13 +1,11 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
-import { getAtlasStorageRevision, onAtlasStoragePathChange } from './assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, onAtlasStoragePathChange } from './assetPaths';
 import { createThumbnailForImage, storeRenderedThumbnail } from './thumbnailStorage';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
 import { renderThumbnail, type ThumbnailSpec } from '../imageProcessing/imageProcessing';
 import { fnv1a32 } from '../utils/hashing';
-import { derivedImageExtension } from './assetImageFiles';
 import { thumbnailFiles } from './thumbnailFiles';
-import { isVideoMapPath, videoMimeType } from '../pixi/mosaicCanvas/video/videoMapFiles';
 
 export let THUMBNAIL_DIR = `${ATLAS_VTT_DIR}/assets/thumbnails`;
 onAtlasStoragePathChange((path) => { THUMBNAIL_DIR = `${path}/assets/thumbnails`; });
@@ -153,7 +151,6 @@ export class AssetThumbnailService {
     const revision = getAtlasStorageRevision();
     try {
       const bytes = await thumbnail.arrayBuffer();
-      this.assertStorageRevision(revision);
       return await storeRenderedThumbnail(this.app, imagePath, bytes, revision, (path, extension) => this.thumbnailPathFor(path, extension));
     } catch (error) {
       console.error('[AssetThumbnailService] Could not store thumbnail for', imagePath, error);
