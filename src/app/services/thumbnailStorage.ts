@@ -1,4 +1,5 @@
 import { TFile, type App } from 'obsidian';
+import type { DerivedFormat } from '../imageProcessing/imageEncoder';
 import { ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { derivedImageExtension } from './assetImageFiles';
@@ -6,7 +7,7 @@ import { isVideoMapPath, videoMimeType } from '../pixi/mosaicCanvas/video/videoM
 import { videoPosterBlob } from '../pixi/mosaicCanvas/video/videoPoster';
 
 type ThumbnailRenderer = (source: Blob, size: number) => Promise<ArrayBuffer>;
-type ThumbnailPath = (imagePath: string, extension: 'webp' | 'png' | 'jpeg') => string;
+type ThumbnailPath = (imagePath: string, extension: DerivedFormat) => string;
 
 function assertStorageRevision(revision: number): void {
   if (getAtlasStorageRevision() !== revision) throw new Error('Atlas storage moved while a thumbnail was being generated');
