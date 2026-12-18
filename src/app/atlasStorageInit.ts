@@ -7,7 +7,7 @@ function notifyStoragePathChanged(app: App, oldPath: string, newPath: string): v
   workspace.trigger('atlas-vtt:storage-path-changed', oldPath, newPath);
 }
 import { ensureFolder } from './plugin/vaultFolders';
-import { ATLAS_VTT_DIR, getAtlasStorageRevision, setAtlasStoragePath, setAtlasStorageRecoveryPaused } from './services/assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, isAtlasStorageRecoveryPaused, setAtlasStoragePath, setAtlasStorageRecoveryPaused } from './services/assetPaths';
 import { t } from './i18n';
 
 const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
@@ -17,10 +17,10 @@ const storageInitializations = new WeakMap<App, Promise<boolean>>();
 const STORAGE_MOVE_SETTLE_MS = 3000;
 
 /** Prefer the populated folder over an empty stale root recreated by an operation already in flight. */
-function findAtlasStorageFolder(app: App): TFolder | undefined {
+function findAtlasStorageFolder(app: App, excludedPath?: string): TFolder | undefined {
   const files = app.vault.getAllLoadedFiles();
   return files
-    .filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt')
+    .filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt' && file.path !== excludedPath)
     .sort((a, b) => {
       const aContents = files.filter((file) => file.path.startsWith(`${a.path}/`)).length;
       const bContents = files.filter((file) => file.path.startsWith(`${b.path}/`)).length;
@@ -115,17 +115,15 @@ function leaveAtlas(app: App): void {
 export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
   const initialization = storageInitializations.get(app);
   if (initialization) await initialization;
-  if (await hasAtlasStorage(app)) {
-    setAtlasStorageRecoveryPaused(false);
-    return true;
-  }
+  if (!isAtlasStorageRecoveryPaused() && await hasAtlasStorage(app)) return true;
+  const missingPath = ATLAS_VTT_DIR;
   setAtlasStorageRecoveryPaused(true);
   if (missingPrompt) return missingPrompt;
 
   // Obsidian can report the old folder as deleted before the move is fully visible.
   // Pause storage writers while the rename settles, then discover the moved folder.
   await waitForStorageMove();
-  const movedFolder = findAtlasStorageFolder(app);
+  const movedFolder = findAtlasStorageFolder(app, missingPath);
   if (movedFolder) {
     const oldPath = ATLAS_VTT_DIR;
     setAtlasStoragePath(movedFolder.path);
