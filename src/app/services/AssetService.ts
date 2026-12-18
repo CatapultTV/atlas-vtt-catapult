@@ -10,7 +10,7 @@ import { SerialLock } from '../utils/serialLock';
 import { runInBackground } from '../utils/backgroundTask';
 import { preserveUnreadableMetadata, readStoredMetadata, type StoredMetadata } from './assetMetadataFile';
 import { collectionNameKey, uniqueCollectionName } from './collectionNaming';
-import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
+import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR, getAtlasStorageRevision, isAtlasStorageRecoveryPaused } from './assetPaths';
 import { planFolderNameFixes } from './collectionFolderNames';
 import { migrateInstallRecords } from './collectionBundle/installRecord';
 import { createCollectionRecord, derivedCollectionRecord, defaultCollectionIdOf, forgetCollection, INITIAL_COLLECTION_ID, moveCollectionRecord, numberedCollectionName, prettifyIdentifier } from './collectionRecords';
@@ -581,8 +581,20 @@ export class AssetService {
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
+    if (!await ensureAtlasStorageAvailable(this.app)) throw new Error('Atlas storage is unavailable');
+    const storageRoot = ATLAS_VTT_DIR;
+    const revision = getAtlasStorageRevision();
     const path = assetsMetadataPath();
     await this.ensureDirectoryViaAdapter(path.substring(0, path.lastIndexOf('/')));
+    if (isAtlasStorageRecoveryPaused() || revision !== getAtlasStorageRevision() || storageRoot !== ATLAS_VTT_DIR) {
+      throw new Error('Atlas storage changed before the asset index could be saved');
+    }
+    if ((await this.app.vault.adapter.stat(storageRoot))?.type !== 'folder') {
+      throw new Error('Atlas storage folder is missing; the asset index was not saved');
+    }
+    if (isAtlasStorageRecoveryPaused() || revision !== getAtlasStorageRevision() || storageRoot !== ATLAS_VTT_DIR) {
+      throw new Error('Atlas storage changed before the asset index could be saved');
+    }
     await this.app.vault.adapter.write(path, content);
   }
 
