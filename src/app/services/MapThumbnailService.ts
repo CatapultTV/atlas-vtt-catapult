@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
 import { Application, Container, Rectangle, type Texture } from 'pixi.js';
 import { mapThumbnailPath } from '../utils/dataFileMigration';
 import { contextLost } from '../pixi/lighting/engine/gpu';
@@ -148,21 +149,35 @@ export class MapThumbnailService {
   
   /** Writes `bytes` as the thumbnail of the scene at `mapPath` and tells open asset lists. */
   async saveThumbnail(mapPath: string, bytes: ArrayBuffer): Promise<void> {
-    if (!(this.app.vault.getAbstractFileByPath(mapPath) instanceof TFile)) return;
+    const storageRoot = ATLAS_VTT_DIR;
+    const revision = getAtlasStorageRevision();
+    // A render may finish after its map was moved. Never let that stale result recreate its old parent folders.
+    if (!mapPath.startsWith(`${storageRoot}/`) || !(this.app.vault.getAbstractFileByPath(mapPath) instanceof TFile)) return;
     const thumbnailPath = mapThumbnailPath(mapPath);
+    if (!thumbnailPath.startsWith(`${storageRoot}/`)) return;
     const existing = this.app.vault.getAbstractFileByPath(thumbnailPath);
     const { adapter } = this.app.vault;
+    const stillCurrent = (): boolean => getAtlasStorageRevision() === revision && ATLAS_VTT_DIR === storageRoot;
+    if (!stillCurrent()) return;
+
     // Thumbnails of scenes in a collection's maps folder live in the hidden data folder, which only the adapter sees.
     if (existing instanceof TFile) {
+      if (!stillCurrent()) return;
       await this.app.vault.modifyBinary(existing, bytes);
     } else if (await adapter.exists(thumbnailPath)) {
+      if (!stillCurrent()) return;
       await adapter.writeBinary(thumbnailPath, bytes);
     } else {
       const folder = thumbnailPath.substring(0, thumbnailPath.lastIndexOf('/'));
-      if (!await adapter.exists(folder)) await adapter.mkdir(folder);
+      if (!await adapter.exists(folder)) {
+        if (!stillCurrent() || (await adapter.stat(storageRoot))?.type !== 'folder') return;
+        if (!stillCurrent()) return;
+        await adapter.mkdir(folder);
+      }
+      if (!stillCurrent()) return;
       await this.app.vault.createBinary(thumbnailPath, bytes);
     }
-    this.app.workspace.trigger('atlas-vtt:scene-thumbnail-updated', mapPath);
+    if (stillCurrent()) this.app.workspace.trigger('atlas-vtt:scene-thumbnail-updated', mapPath);
   }
 
   /** Moves a deleted scene's thumbnail to the trash, so a later scene of the same name does not show it. */
