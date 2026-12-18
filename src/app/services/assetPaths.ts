@@ -5,6 +5,17 @@ export let GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
 
 const storagePathListeners = new Set<(path: string) => void>();
 let storagePathRevision = 0;
+let storageRecoveryPaused = false;
+
+/** Storage writers must stop while Atlas is locating a folder that has moved. */
+export function isAtlasStorageRecoveryPaused(): boolean {
+  return storageRecoveryPaused;
+}
+
+/** Pauses or resumes storage writers as one recovery operation. */
+export function setAtlasStorageRecoveryPaused(paused: boolean): void {
+  storageRecoveryPaused = paused;
+}
 
 /** Changes whenever Atlas' storage root changes, invalidating work started against the previous path. */
 export function getAtlasStorageRevision(): number {
