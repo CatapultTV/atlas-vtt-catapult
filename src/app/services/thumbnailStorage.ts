@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import type { DerivedFormat } from '../imageProcessing/imageEncoder';
-import { ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, isAtlasStorageRecoveryPaused } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { derivedImageExtension } from './assetImageFiles';
 import { isVideoMapPath, videoMimeType } from '../pixi/mosaicCanvas/video/videoMapFiles';
@@ -10,7 +10,7 @@ type ThumbnailRenderer = (source: Blob, size: number) => Promise<ArrayBuffer>;
 type ThumbnailPath = (imagePath: string, extension: DerivedFormat) => string;
 
 function assertStorageRevision(revision: number): void {
-  if (getAtlasStorageRevision() !== revision) throw new Error('Atlas storage moved while a thumbnail was being generated');
+  if (isAtlasStorageRecoveryPaused() || getAtlasStorageRevision() !== revision) throw new Error('Atlas storage is unavailable while a thumbnail was being generated');
 }
 
 /** Renders an image (or video poster) and stores its thumbnail under the current Atlas root. */
