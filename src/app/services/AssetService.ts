@@ -581,7 +581,7 @@ export class AssetService {
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
-    if (!await ensureAtlasStorageAvailable(this.app)) throw new Error('Atlas storage is unavailable');
+    if (isAtlasStorageRecoveryPaused()) throw new Error('Atlas storage is unavailable during recovery');
     const storageRoot = ATLAS_VTT_DIR;
     const revision = getAtlasStorageRevision();
     const path = assetsMetadataPath();
