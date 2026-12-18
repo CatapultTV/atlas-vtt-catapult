@@ -8,7 +8,8 @@ import { LocalPlayerView, LOCAL_PLAYER_VIEW_TYPE } from './src/app/local-player-
 import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
-import { ensureAtlasStorageAvailable, hasAtlasStorage, initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { prepareAtlasStorage } from './src/app/plugin/prepareAtlasStorage';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -100,7 +101,6 @@ import { accountSettingsSection } from './src/app/account/accountSettingsSection
 import type { TableChat } from './src/app/online/gm/tableChat';
 import { registerPlayerWindowReloadCleanup } from './src/app/plugin/playerWindowReload';
 import { registerReturnToAtlasOnClose } from './src/app/plugin/returnToAtlasOnClose';
-import { runStartupMigration } from './src/app/plugin/startupMigration';
 import { migrateLegacySnapshots } from './src/app/snapshots/legacySnapshotMigration';
 import { migrateSettingsToPluginData } from './src/app/plugin/settingsMigration';
 import { pluginDataStore } from './src/app/plugin/pluginDataStore';
@@ -205,12 +205,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     // Find the existing storage folder before any service reads or creates Atlas data.
     const existingInstallation = initializeAtlasStorage(this.app);
-    const storageReady = existingInstallation.then(async () => {
-      // A missing remembered folder may have been moved while Obsidian was starting.
-      // Recover it before migrations or any storage-dependent startup work can run.
-      if (!await hasAtlasStorage(this.app)) await ensureAtlasStorageAvailable(this.app);
-      if (await hasAtlasStorage(this.app)) await runStartupMigration(this.app);
-    });
+    const storageReady = prepareAtlasStorage(this.app, existingInstallation);
     // The user's game system presets are vault files; reading them needs no migration.
     const presetFiles = SystemPresetFiles.open(this.app);
     // So are campaigns: their folders are read once the storage is ready.
