@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { ensureAdapterFolder } from '../plugin/vaultFolders';
-import { ATLAS_VTT_DIR, getAtlasStorageRevision } from './assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, isAtlasStorageRecoveryPaused } from './assetPaths';
 
 /** Creates an asset directory only beneath the current, existing Atlas storage root. */
 export async function ensureAssetDirectory(
@@ -9,6 +9,7 @@ export async function ensureAssetDirectory(
   expectedRevision = getAtlasStorageRevision(),
 ): Promise<void> {
   const root = ATLAS_VTT_DIR;
+  if (isAtlasStorageRecoveryPaused()) return;
   if (getAtlasStorageRevision() !== expectedRevision || !path.startsWith(`${root}/`)) return;
   if ((await app.vault.adapter.stat(root))?.type !== 'folder') return;
   if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== root) return;
@@ -31,6 +32,7 @@ export async function ensureAssetDirectoryViaAdapter(
   expectedRevision = getAtlasStorageRevision(),
 ): Promise<void> {
   const root = ATLAS_VTT_DIR;
+  if (isAtlasStorageRecoveryPaused()) return;
   if (getAtlasStorageRevision() !== expectedRevision || !path.startsWith(`${root}/`)) return;
   if ((await app.vault.adapter.stat(root))?.type !== 'folder') return;
   if (getAtlasStorageRevision() !== expectedRevision || ATLAS_VTT_DIR !== root) return;
@@ -39,6 +41,7 @@ export async function ensureAssetDirectoryViaAdapter(
 
 /** Ensures a collection's directories, stopping if its storage root moves mid-operation. */
 export async function ensureAssetCollectionStructure(app: App, collectionName: string): Promise<void> {
+  if (isAtlasStorageRecoveryPaused()) return;
   const root = ATLAS_VTT_DIR;
   const revision = getAtlasStorageRevision();
   const collection = `${root}/collections/${collectionName}`;
