@@ -7,13 +7,30 @@ function notifyStoragePathChanged(app: App, oldPath: string, newPath: string): v
   workspace.trigger('atlas-vtt:storage-path-changed', oldPath, newPath);
 }
 import { ensureFolder } from './plugin/vaultFolders';
-import { ATLAS_VTT_DIR, getAtlasStorageRevision, setAtlasStoragePath } from './services/assetPaths';
+import { ATLAS_VTT_DIR, getAtlasStorageRevision, setAtlasStoragePath, setAtlasStorageRecoveryPaused } from './services/assetPaths';
 import { t } from './i18n';
 
 const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
 
 let missingPrompt: Promise<boolean> | null = null;
 const storageInitializations = new WeakMap<App, Promise<boolean>>();
+const STORAGE_MOVE_SETTLE_MS = 3000;
+
+/** Prefer the populated folder over an empty stale root recreated by an operation already in flight. */
+function findAtlasStorageFolder(app: App): TFolder | undefined {
+  const files = app.vault.getAllLoadedFiles();
+  return files
+    .filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt')
+    .sort((a, b) => {
+      const aContents = files.filter((file) => file.path.startsWith(`${a.path}/`)).length;
+      const bContents = files.filter((file) => file.path.startsWith(`${b.path}/`)).length;
+      return bContents - aContents || a.path.length - b.path.length || a.path.localeCompare(b.path);
+    })[0];
+}
+
+function waitForStorageMove(): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, STORAGE_MOVE_SETTLE_MS));
+}
 
 async function ensureStorageFolder(app: App): Promise<boolean> {
   const storageRoot = ATLAS_VTT_DIR;
@@ -98,8 +115,25 @@ function leaveAtlas(app: App): void {
 export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
   const initialization = storageInitializations.get(app);
   if (initialization) await initialization;
-  if (await hasAtlasStorage(app)) return true;
+  if (await hasAtlasStorage(app)) {
+    setAtlasStorageRecoveryPaused(false);
+    return true;
+  }
+  setAtlasStorageRecoveryPaused(true);
   if (missingPrompt) return missingPrompt;
+
+  // Obsidian can report the old folder as deleted before the move is fully visible.
+  // Pause storage writers while the rename settles, then discover the moved folder.
+  await waitForStorageMove();
+  const movedFolder = findAtlasStorageFolder(app);
+  if (movedFolder) {
+    const oldPath = ATLAS_VTT_DIR;
+    setAtlasStoragePath(movedFolder.path);
+    app.saveLocalStorage(STORAGE_PATH_KEY, movedFolder.path);
+    notifyStoragePathChanged(app, oldPath, movedFolder.path);
+    setAtlasStorageRecoveryPaused(false);
+    return true;
+  }
 
   missingPrompt = new Promise<boolean>((resolve) => {
     let settled = false;
@@ -110,6 +144,7 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       closeModal?.();
       missingPrompt = null;
       if (!available) leaveAtlas(app);
+      else setAtlasStorageRecoveryPaused(false);
       resolve(available);
     };
 
@@ -121,10 +156,7 @@ export async function ensureAtlasStorageAvailable(app: App): Promise<boolean> {
       const buttons = modal.contentEl.createDiv({ cls: 'modal-button-container' });
       const scan = buttons.createEl('button', { text: t('notice.storageScan'), cls: 'mod-cta' });
       scan.addEventListener('click', () => {
-        const folders = app.vault.getAllLoadedFiles()
-          .filter((file): file is TFolder => file instanceof TFolder && file.name === 'atlas-vtt')
-          .sort((a, b) => a.path.length - b.path.length || a.path.localeCompare(b.path));
-        const discovered = folders[0];
+        const discovered = findAtlasStorageFolder(app);
         if (!discovered) {
           message.setText(t('notice.storageScanNotFound'));
           return;
@@ -171,6 +203,7 @@ export function followAtlasStorageMove(app: App, oldPath: string, newPath: strin
   const next = suffix ? `${newPath}/${suffix}` : newPath;
   setAtlasStoragePath(next);
   app.saveLocalStorage(STORAGE_PATH_KEY, next);
+  setAtlasStorageRecoveryPaused(false);
   notifyStoragePathChanged(app, current, next);
   return true;
 }
@@ -193,6 +226,7 @@ export async function setAtlasStorageLocation(app: App, path: string): Promise<b
   // synthesizing Obsidian's internal rename event makes its file-rename handler crash.
   setAtlasStoragePath(normalized);
   app.saveLocalStorage(STORAGE_PATH_KEY, normalized);
+  setAtlasStorageRecoveryPaused(false);
   notifyStoragePathChanged(app, oldPath, normalized);
   return true;
 }
