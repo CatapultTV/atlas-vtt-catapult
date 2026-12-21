@@ -24,7 +24,9 @@ class MissingAtlasStorageModal extends Modal {
   }
 
   onClose(): void {
-    this.finish(false);
+    if (this.settled) return;
+    this.settled = true;
+    this.finishChoice(false);
   }
 
   private finish(recreate: boolean): void {
