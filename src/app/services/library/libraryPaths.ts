@@ -15,6 +15,12 @@ export const COLLECTION_FILE = 'collection.json';
 /** What the collection's last import or export installed; the baseline of its next update. */
 export const INSTALL_FILE = 'install.json';
 
+/** The collection's library record, resolved against the current storage location. */
+export const collectionFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${COLLECTION_FILE}`;
+
+/** The collection's installed-bundle baseline, resolved against the current storage location. */
+export const installFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${INSTALL_FILE}`;
+
 const RECORD_DIRECTORIES = new Set(['maps', 'scenes', 'encounters', 'players', 'characters', 'statblocks', 'tokens', 'notes']);
 
 /** Updates paths when the storage folder is moved. */
