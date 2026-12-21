@@ -168,7 +168,9 @@ export function registerVaultSync(plugin: Plugin): void {
     plugin.registerEvent(
       app.vault.on('create', (file) => {
         if (file instanceof TFolder && file.name === 'atlas-vtt' && !app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
+          const oldPath = ATLAS_VTT_DIR;
           updateAtlasStoragePath(app, file.path);
+          if (oldPath !== file.path) getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, true);
           runInBackground(assets.initialize(), 'Initializing the recreated Atlas storage folder');
         }
         if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
