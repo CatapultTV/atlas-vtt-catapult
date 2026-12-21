@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
-import { THUMBNAIL_DIR } from './assetPaths';
+import { remapAtlasStoragePath, THUMBNAIL_DIR } from './assetPaths';
 export { THUMBNAIL_DIR } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
@@ -38,7 +38,7 @@ export interface ThumbnailState {
 export type ThumbnailAsset = TokenAsset | MapAsset;
 
 function sourceImagePath(asset: ThumbnailAsset): string {
-  return asset.type === 'token' ? asset.imagePath : asset.mapFilePath;
+  return remapAtlasStoragePath(asset.type === 'token' ? asset.imagePath : asset.mapFilePath);
 }
 
 /** Short stable digest so thumbnails of same-named images in different folders do not collide. */
@@ -91,9 +91,10 @@ export class AssetThumbnailService {
 
   /** Vault path of the thumbnail that belongs to `imagePath` in the format of `extension`, whether or not it exists yet. */
   thumbnailPathFor(imagePath: string, extension: DerivedFormat = 'webp'): string {
-    const fileName = imagePath.slice(imagePath.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+    const currentImagePath = remapAtlasStoragePath(imagePath);
+    const fileName = currentImagePath.slice(currentImagePath.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
     const safeName = fileName.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'token';
-    return `${THUMBNAIL_DIR}/${safeName}-${pathDigest(imagePath)}.${extension}`;
+    return `${THUMBNAIL_DIR}/${safeName}-${pathDigest(currentImagePath)}.${extension}`;
   }
 
   hasThumbnail(asset: ThumbnailAsset): boolean {
@@ -112,6 +113,7 @@ export class AssetThumbnailService {
 
   /** Renders and writes the thumbnail of the image at `imagePath` (of an animated map: of its poster), returning the thumbnail's path. */
   async createForImage(imagePath: string): Promise<string> {
+    imagePath = remapAtlasStoragePath(imagePath);
     const image = this.app.vault.getAbstractFileByPath(imagePath);
     if (!(image instanceof TFile)) throw new Error(`Image not found: ${imagePath}`);
     const bytes = await this.app.vault.readBinary(image);
