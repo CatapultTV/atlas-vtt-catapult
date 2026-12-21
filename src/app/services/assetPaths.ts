@@ -4,6 +4,7 @@ export let ATLAS_VTT_DIR = 'atlas-vtt';
 export let COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
 export let GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
 export let THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
+export let COLLECTION_DATA_DIR = `${ATLAS_VTT_DIR}/.atlas-data`;
 
 let COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
 
@@ -15,6 +16,7 @@ export function setAtlasStoragePath(path: string): void {
   COLLECTIONS_DIR = `${normalized}/collections`;
   GLOBAL_ASSETS_DIR = `${normalized}/assets`;
   THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
+  COLLECTION_DATA_DIR = `${normalized}/.atlas-data`;
   COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
 }
 
