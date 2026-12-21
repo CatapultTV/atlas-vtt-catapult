@@ -17,7 +17,7 @@ export const snapshotFolderOf = (scene: SceneKey): string => sceneSnapshotFolder
 
 /** The scene record whose map is the file at `mapPath`, or null when the map belongs to no scene. */
 export async function sceneOfMap(assets: AssetService, mapPath: string): Promise<SceneAsset | null> {
-  return (await assets.getAssets(undefined, 'scene')).find((scene) => scene.data?.mapPath === mapPath) ?? null;
+  return (await assets.getAssets(undefined, 'scene')).find((scene) => scene.data?.mapPath && remapAtlasStoragePath(scene.data.mapPath) === mapPath) ?? null;
 }
 
 /**
@@ -35,7 +35,7 @@ export async function snapshotFolderForMap(assets: AssetService, mapPath: string
 /** A map that belongs to no scene keeps its snapshots beside it; they follow it when it is renamed or moved. */
 export async function followLegacySnapshots(app: App, from: string, to: string): Promise<void> {
   const { adapter } = app.vault;
-  const [source, target] = [legacySnapshotFolderFor(from), legacySnapshotFolderFor(to)];
+  const [source, target] = [remapAtlasStoragePath(legacySnapshotFolderFor(from)), remapAtlasStoragePath(legacySnapshotFolderFor(to))];
   if (source === target || !(await adapter.exists(source)) || await adapter.exists(target)) return;
   await ensureAdapterFolder(app, parentFolderOf(target));
   const resolvedSource = remapAtlasStoragePath(source);
