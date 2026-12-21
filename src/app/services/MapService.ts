@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian';
+import { ATLAS_VTT_DIR } from './assetPaths';
 import { MapController } from '../MapController';
 import { EventEmitter } from '../utils/typedEmitter';
 import { RendererService } from './RendererService';
@@ -256,7 +257,8 @@ export class MapService {
   private recoverFromFailedLoad(rendererService: RendererService, filePath: string, error: unknown): void {
     // Without this the view only shows an empty canvas
     const reason = describeError(error).replace(/^\[\w+\]\s*/, '');
-    showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+    const storageIsMoving = filePath.startsWith(`${ATLAS_VTT_DIR}/`) && !this.app.vault.getFolderByPath(ATLAS_VTT_DIR);
+    if (!storageIsMoving) showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
 
     // A load that failed before it switched the store leaves the previous map open and saved as before
     const mapStillLoaded = this.store.getState().mapLoaded;
