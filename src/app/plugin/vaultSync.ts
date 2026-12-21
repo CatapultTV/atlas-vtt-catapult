@@ -12,8 +12,6 @@ import { isLibraryFile } from '../services/library/libraryPaths';
 import { EXTENSION_ATLASMAP, isScenePath } from '../utils/sceneFiles';
 import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
-import { showNotice } from '../ui/notice';
-import { t } from '../i18n';
 import { REFRESH_ASSETS } from '../services/assetEvents';
 import { updateAtlasStoragePath } from '../atlasStorageInit';
 
@@ -122,8 +120,10 @@ export function registerVaultSync(plugin: Plugin): void {
           getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
           app.workspace.trigger(REFRESH_ASSETS);
         }
-        if (oldPath === ATLAS_VTT_DIR) showNotice(t('index.folderMoved', { folder: ATLAS_VTT_DIR, path: file.path }), 0);
         if (isScenePath(oldPath)) closeMapTab(app, oldPath);
+        if (oldPath !== file.path && file instanceof TFolder && file.name === 'atlas-vtt') {
+          runInBackground(assets.initialize(), 'Initializing the moved Atlas storage folder');
+        }
       } else if (file instanceof TFolder) {
         // The open map first, so its next autosave cannot write the old folder back.
         getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
@@ -167,6 +167,10 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
+        if (file instanceof TFolder && file.name === 'atlas-vtt') {
+          updateAtlasStoragePath(app, file.path);
+          runInBackground(assets.initialize(), 'Initializing the recreated Atlas storage folder');
+        }
         if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
       })
     );
