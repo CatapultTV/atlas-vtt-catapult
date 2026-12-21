@@ -117,7 +117,7 @@ export function registerVaultSync(plugin: Plugin): void {
         // The root rename is the authoritative new path; update it before any window or service reloads.
         if (oldPath === ATLAS_VTT_DIR && file instanceof TFolder) {
           updateAtlasStoragePath(app, file.path);
-          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
+          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, true);
           app.workspace.trigger(REFRESH_ASSETS);
         }
         if (isScenePath(oldPath)) closeMapTab(app, oldPath);
