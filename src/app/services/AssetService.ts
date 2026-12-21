@@ -37,6 +37,8 @@ import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
+import { askToRecreateAtlasStorage } from '../ui/missingAtlasStorageModal';
+import { hasExistingAtlasInstallation, resolveAtlasStoragePath, updateAtlasStoragePath } from '../atlasStorageInit';
 
 export interface BaseAsset {
   id: string;
@@ -246,8 +248,7 @@ export interface AssetTransferCommit {
  * `collection.json`, `library.json`; see `library/`). Hidden on purpose: every
  * device builds its own from the files, so sync tools must not carry it.
  */
-const ASSETS_METADATA_PATH = getDataFilePath(LEGACY_INDEX_FILE);
-const LEGACY_ASSETS_METADATA_PATH = LEGACY_INDEX_FILE;
+const assetsMetadataPath = (): string => getDataFilePath(LEGACY_INDEX_FILE);
 /** A sync tool may be rewriting the index; a few more reads ride that out. */
 const METADATA_READ_OPTIONS = { retries: 3, retryDelayMs: 200 };
 /** The key under which the cache keeps the library's device-local bookkeeping. */
@@ -261,6 +262,7 @@ export class AssetService {
   private app: App;
   private metadata: AssetMetadata | null = null;
   private initialization: Promise<void> | null = null;
+  private missingStoragePrompted = false;
   /** Held by work that must not interleave with re-reading or checking the index, such as an import. */
   private readonly indexLock = new SerialLock();
   /** Metadata writes, in the order they were requested. */
@@ -302,6 +304,10 @@ export class AssetService {
   }
 
   private async initializeStorage(): Promise<void> {
+    if (!(await this.prepareStorageRoot())) {
+      this.initialization = null;
+      return;
+    }
     await this.ensureDirectory(ATLAS_VTT_DIR);
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
@@ -357,12 +363,28 @@ export class AssetService {
     }
   }
 
+  private async prepareStorageRoot(): Promise<boolean> {
+    if (this.app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
+      this.missingStoragePrompted = false;
+      return true;
+    }
+    if (!hasExistingAtlasInstallation()) return true;
+    if (this.missingStoragePrompted) return false;
+
+    this.missingStoragePrompted = true;
+    const recreate = await askToRecreateAtlasStorage(this.app, ATLAS_VTT_DIR);
+    resolveAtlasStoragePath(this.app);
+    if (this.app.vault.getFolderByPath(ATLAS_VTT_DIR)) return true;
+    return recreate;
+  }
+
   private async ensureDirectory(path: string): Promise<void> {
     try {
       const folder = this.app.vault.getAbstractFileByPath(path);
       if (!folder) {
         // Only create if it doesn't exist
         await this.app.vault.createFolder(path);
+        if (path === ATLAS_VTT_DIR) updateAtlasStoragePath(this.app, path);
       }
     } catch (e) {
       // Silently handle "folder already exists" errors
@@ -373,6 +395,7 @@ export class AssetService {
   }
 
   private async ensureDirectoryViaAdapter(path: string): Promise<void> {
+    if (!(await this.prepareStorageRoot())) return;
     await ensureAdapterFolder(this.app, path);
   }
 
@@ -399,8 +422,8 @@ export class AssetService {
    */
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
-    const current = (await wholeFileAt(this.app.vault.adapter, ASSETS_METADATA_PATH)) ?? ASSETS_METADATA_PATH;
-    const paths = legacyApplies ? [current, LEGACY_ASSETS_METADATA_PATH] : [current];
+    const current = (await wholeFileAt(this.app.vault.adapter, assetsMetadataPath())) ?? assetsMetadataPath();
+    const paths = legacyApplies ? [current, LEGACY_assetsMetadataPath()] : [current];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
@@ -623,8 +646,8 @@ export class AssetService {
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
-    await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
-    await writeWhole(this.app.vault.adapter, ASSETS_METADATA_PATH, content);
+    await this.ensureDirectoryViaAdapter(assetsMetadataPath().substring(0, assetsMetadataPath().lastIndexOf('/')));
+    await writeWhole(this.app.vault.adapter, assetsMetadataPath(), content);
   }
 
   /**
