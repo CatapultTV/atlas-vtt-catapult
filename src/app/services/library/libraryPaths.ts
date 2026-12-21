@@ -3,11 +3,7 @@ import { recordFileIn, recordFilePath } from '../vault-sync/assetFiles';
 
 export { recordFileIn, recordFilePath };
 
-/**
- * Library-wide facts every device shares: the default collection, the vault's publisher id.
- * Library files lie in no dot folder, which Obsidian Sync, Remotely Save and Self-hosted LiveSync
- * skip, and Atlas gives none a name that begins with `_`, which Remotely Save skips too.
- */
+/** Library-wide facts every device shares: the default collection, the vault's publisher id. */
 export let LIBRARY_FILE = `${ATLAS_VTT_DIR}/library.json`;
 
 /** Where versions before the hidden cache kept the index. */
@@ -19,46 +15,44 @@ export const COLLECTION_FILE = 'collection.json';
 /** What the collection's last import or export installed; the baseline of its next update. */
 export const INSTALL_FILE = 'install.json';
 
-let COLLECTION_FILE_PATTERN = collectionFilePattern();
-let RECORD_FILE_PATTERN = recordFilePattern();
-let INSTALL_FILE_PATTERN = installFilePattern();
+const RECORD_DIRECTORIES = new Set(['maps', 'scenes', 'encounters', 'players', 'characters', 'statblocks', 'tokens', 'notes']);
 
-function collectionFilePattern(): RegExp {
-  return new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${COLLECTION_FILE.replace('.', '\\.')}$`);
-}
-
-function recordFilePattern(): RegExp {
-  return new RegExp(`^${COLLECTIONS_DIR}/[^/]+/(maps|scenes|encounters|players|characters|statblocks|tokens|notes)/.+\\\\.json$`);
-}
-
-function installFilePattern(): RegExp {
-  return new RegExp(`^${COLLECTIONS_DIR}/[^/]+/${INSTALL_FILE.replace('.', '\\.')}$`);
-}
-
-/** Updates paths and matchers when the storage folder is moved. */
+/** Updates paths when the storage folder is moved. */
 export function setLibraryStoragePath(): void {
   LIBRARY_FILE = `${ATLAS_VTT_DIR}/library.json`;
   LEGACY_INDEX_FILE = `${ATLAS_VTT_DIR}/assets-metadata.json`;
-  COLLECTION_FILE_PATTERN = collectionFilePattern();
-  RECORD_FILE_PATTERN = recordFilePattern();
-  INSTALL_FILE_PATTERN = installFilePattern();
 }
 
-export const collectionFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${COLLECTION_FILE}`;
-
-export const installFilePath = (collectionId: string): string => `${collectionFolderPath(collectionId)}/${INSTALL_FILE}`;
+/** The path inside the current collection root, or null for a path outside it. */
+function relativeLibraryPath(path: string): string | null {
+  const prefix = `${COLLECTIONS_DIR}/`;
+  return path.startsWith(prefix) ? path.slice(prefix.length) : null;
+}
 
 /** The collection whose `collection.json` this is, or null. */
 export function collectionOfCollectionFile(path: string): string | null {
-  return COLLECTION_FILE_PATTERN.exec(path)?.[1] ?? null;
+  const relative = relativeLibraryPath(path);
+  if (!relative) return null;
+  const slash = relative.indexOf('/');
+  if (slash <= 0 || relative.slice(slash + 1) !== COLLECTION_FILE) return null;
+  return relative.slice(0, slash);
 }
 
 /** Whether a path may hold an asset record. */
-export const isRecordFileCandidate = (path: string): boolean => RECORD_FILE_PATTERN.test(path);
+export function isRecordFileCandidate(path: string): boolean {
+  const relative = relativeLibraryPath(path);
+  if (!relative) return false;
+  const [collectionId, directory, ...fileParts] = relative.split('/');
+  return Boolean(collectionId && RECORD_DIRECTORIES.has(directory) && fileParts.length > 0 && fileParts.join('/').endsWith('.json'));
+}
 
 /** Whether a path is a file only Atlas writes for the library itself. */
 export function isLibraryOwnFile(path: string): boolean {
-  return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null || INSTALL_FILE_PATTERN.test(path);
+  const relative = relativeLibraryPath(path);
+  if (!relative) return path === LIBRARY_FILE;
+  const parts = relative.split('/');
+  return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null
+    || (parts.length === 2 && parts[1] === INSTALL_FILE);
 }
 
 /** Whether a path is one of the files the library is read from. */
