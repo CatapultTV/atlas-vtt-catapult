@@ -117,8 +117,8 @@ export function registerVaultSync(plugin: Plugin): void {
         // The root rename is the authoritative new path; update it before any window or service reloads.
         if (oldPath === ATLAS_VTT_DIR && file instanceof TFolder) {
           updateAtlasStoragePath(app, file.path);
-          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, true);
-          app.workspace.trigger(REFRESH_ASSETS);
+          pendingStorageMove = { from: oldPath, to: file.path };
+          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, false, true);
         }
         if (isScenePath(oldPath)) closeMapTab(app, oldPath);
         if (oldPath !== file.path && file instanceof TFolder && file.name === 'atlas-vtt') {
@@ -170,7 +170,7 @@ export function registerVaultSync(plugin: Plugin): void {
         if (file instanceof TFolder && file.name === 'atlas-vtt' && !app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
           const oldPath = ATLAS_VTT_DIR;
           updateAtlasStoragePath(app, file.path);
-          if (oldPath !== file.path) getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, true);
+          if (oldPath !== file.path) pendingStorageMove = { from: oldPath, to: file.path };
           runInBackground(assets.initialize(), 'Initializing the recreated Atlas storage folder');
         }
         if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
