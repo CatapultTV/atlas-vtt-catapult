@@ -1,12 +1,13 @@
 import type { App } from 'obsidian';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { COLLECTION_DATA_DIR, collectionFolderPath } from '../assetPaths';
-export { COLLECTION_DATA_DIR };
 import type { CollectionMetadata } from '../AssetService';
 import { mapStrings } from '../../utils/mapStrings';
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { isRecord } from '../../utils/guards';
 import { installFilePath } from '../library/libraryPaths';
+
+export { COLLECTION_DATA_DIR };
 
 /** Hidden and device-local: import backups and the index cache, which no sync tool should carry. */
 const legacyInstallsDir = (): string => `${COLLECTION_DATA_DIR}/installs`;
