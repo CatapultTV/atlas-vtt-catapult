@@ -318,6 +318,13 @@ export class MapService {
     return this.currentMapFilePath;
   }
 
+  /** Keeps the loaded map's path current and cancels any stale load when a parent folder moves. */
+  public handleFolderRenamed(oldPath: string, newPath: string): void {
+    if (!this.currentMapFilePath || (this.currentMapFilePath !== oldPath && !this.currentMapFilePath.startsWith(`${oldPath}/`))) return;
+    this.loads.cancel();
+    this.currentMapFilePath = newPath + this.currentMapFilePath.slice(oldPath.length);
+  }
+
   /** Keeps the loaded map's path current when its file is renamed. */
   public handleFileRenamed(oldPath: string, newPath: string): void {
     if (this.currentMapFilePath === oldPath) this.currentMapFilePath = newPath;
