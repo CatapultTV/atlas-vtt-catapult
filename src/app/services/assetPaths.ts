@@ -7,17 +7,28 @@ export let THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
 export let COLLECTION_DATA_DIR = `${ATLAS_VTT_DIR}/.atlas-data`;
 
 let COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
+let previousStorageRoot: string | null = null;
 
 /** Changes the vault location without changing the folder's contents. */
 export function setAtlasStoragePath(path: string): void {
   const normalized = path.replace(/^\/+|\/+$/g, '');
   if (!normalized) throw new Error('Atlas storage path cannot be empty');
+  if (normalized !== ATLAS_VTT_DIR) previousStorageRoot = ATLAS_VTT_DIR;
   ATLAS_VTT_DIR = normalized;
   COLLECTIONS_DIR = `${normalized}/collections`;
   GLOBAL_ASSETS_DIR = `${normalized}/assets`;
   THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
   COLLECTION_DATA_DIR = `${normalized}/.atlas-data`;
   COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
+}
+
+/** Remaps a path captured immediately before the storage folder moved. */
+export function remapAtlasStoragePath(path: string): string {
+  if (!previousStorageRoot) return path;
+  if (path === previousStorageRoot || path.startsWith(`${previousStorageRoot}/`)) {
+    return ATLAS_VTT_DIR + path.slice(previousStorageRoot.length);
+  }
+  return path;
 }
 
 /** The vault folder of a collection. */
