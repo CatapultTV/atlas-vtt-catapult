@@ -28,8 +28,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify source and unit tests
+        run: npm run verify
+
       - name: Build plugin
         run: npm run build:ci
+
+      - name: Preflight build
+        run: npm run preflight
 
       - name: Prepare Obsidian test files
         run: |
