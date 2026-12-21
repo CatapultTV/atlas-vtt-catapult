@@ -1,20 +1,21 @@
 import { ATLAS_VTT_DIR } from '../assetPaths';
 import { movedFolderPathOf } from '../renamedPaths';
 
-/**
- * Tells the renames by which the library's folder leaves its place from every
- * other rename. Obsidian reports a renamed folder first and then, before any
- * other rename, everything that lies in it.
- */
+/** Tracks the root rename and the descendant rename events Obsidian emits for the same move. */
 export class LibraryFolderMoves {
-  /** Where the folder went, while what lies in it is still being reported. */
+  private rootPath = ATLAS_VTT_DIR;
+  private movingFrom: string | null = null;
   private leavingFor: string | null = null;
 
-  /** Whether the rename is the library's folder leaving, or the report of something that left in it. */
+  /** Whether this event belongs to the library folder leaving its previous location. */
   isLeaving(from: string, to: string): boolean {
-    if (from === ATLAS_VTT_DIR) {
+    if (from === this.rootPath) {
+      this.movingFrom = from;
       this.leavingFor = to;
-    } else if (this.leavingFor !== null && movedFolderPathOf([{ from: ATLAS_VTT_DIR, to: this.leavingFor }])(from) !== to) {
+      this.rootPath = to;
+    } else if (this.leavingFor !== null && this.movingFrom !== null
+      && movedFolderPathOf([{ from: this.movingFrom, to: this.leavingFor }])(from) !== to) {
+      this.movingFrom = null;
       this.leavingFor = null;
     }
     return this.leavingFor !== null;
