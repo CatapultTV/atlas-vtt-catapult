@@ -379,6 +379,7 @@ export class AssetService {
   }
 
   private async ensureDirectory(path: string): Promise<void> {
+    if (path !== ATLAS_VTT_DIR && path.startsWith(`${ATLAS_VTT_DIR}/`) && !(await this.prepareStorageRoot())) return;
     try {
       const folder = this.app.vault.getAbstractFileByPath(path);
       if (!folder) {
@@ -423,7 +424,7 @@ export class AssetService {
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
     const current = (await wholeFileAt(this.app.vault.adapter, assetsMetadataPath())) ?? assetsMetadataPath();
-    const paths = legacyApplies ? [current, LEGACY_assetsMetadataPath()] : [current];
+    const paths = legacyApplies ? [current, LEGACY_INDEX_FILE] : [current];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
