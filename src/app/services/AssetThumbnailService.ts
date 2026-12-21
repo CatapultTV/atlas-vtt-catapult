@@ -120,9 +120,9 @@ export class AssetThumbnailService {
 
   /** Writes the thumbnail of the image at `imagePath` under the extension of its format, returning the thumbnail's path. */
   private async storeForImage(imagePath: string, thumbnail: ArrayBuffer): Promise<string> {
-    const thumbnailPath = this.thumbnailPathFor(imagePath, derivedImageExtension(thumbnail));
-    await this.writeThumbnail(thumbnailPath, thumbnail);
-    return thumbnailPath;
+    const extension = derivedImageExtension(thumbnail);
+    await this.writeThumbnail(this.thumbnailPathFor(imagePath, extension), thumbnail);
+    return this.thumbnailPathFor(imagePath, extension);
   }
 
   /**
@@ -275,7 +275,8 @@ export class AssetThumbnailService {
       await this.app.vault.modifyBinary(existing, content);
       return;
     }
-    await ensureFolder(this.app, THUMBNAIL_DIR);
-    await this.app.vault.createBinary(path, content);
+    const folder = await ensureFolder(this.app, THUMBNAIL_DIR);
+    const fileName = path.slice(path.lastIndexOf('/') + 1);
+    await this.app.vault.createBinary(`${folder.path}/${fileName}`, content);
   }
 }
