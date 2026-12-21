@@ -568,7 +568,30 @@ export class AtlasView extends FileView {
 
   /** Points what the scene names at or below a renamed folder at its new place, untracked like a renamed file. */
   public handleFolderRenamed(oldPath: string, newPath: string): void {
+    const oldMapPath = this.currentMapFilePath;
+    const mapMoved = oldMapPath === oldPath || oldMapPath?.startsWith(`${oldPath}/`) === true;
+    const newMapPath = mapMoved && oldMapPath ? newPath + oldMapPath.slice(oldPath.length) : null;
+
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
+
+    const tabs = this.tabMetaStore.getState();
+    for (const tab of tabs.tabs) {
+      if (tab.filePath !== oldPath && !tab.filePath.startsWith(`${oldPath}/`)) continue;
+      const path = newPath + tab.filePath.slice(oldPath.length);
+      const file = this.app.vault.getFileByPath(path);
+      tabs.updateTabFilePath(tab.filePath, path, file?.basename ?? path.slice(path.lastIndexOf('/') + 1));
+    }
+
+    if (!newMapPath) return;
+    this.currentMapFilePath = newMapPath;
+    const file = this.app.vault.getFileByPath(newMapPath);
+    if (!(file instanceof TFile)) return;
+
+    this.file = file;
+    this._serviceManager.getMapService().handleFolderRenamed(oldPath, newPath);
+    const activeTabId = this.tabMetaStore.getState().activeTabId;
+    const camera = activeTabId ? this.viewportCache.get(activeTabId) : undefined;
+    runInBackground(this.onLoadFile(file, camera), 'Reloading the map after its folder moved');
   }
 
   /**
