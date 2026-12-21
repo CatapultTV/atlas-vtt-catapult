@@ -42,8 +42,11 @@ export function collectionOfCollectionFile(path: string): string | null {
 export function isRecordFileCandidate(path: string): boolean {
   const relative = relativeLibraryPath(path);
   if (!relative) return false;
-  const [collectionId, directory, ...fileParts] = relative.split('/');
-  return Boolean(collectionId && RECORD_DIRECTORIES.has(directory) && fileParts.length > 0 && fileParts.join('/').endsWith('.json'));
+  const parts = relative.split('/');
+  const collectionId = parts[0];
+  const directory = parts[1];
+  const fileParts = parts.slice(2);
+  return Boolean(collectionId && directory && RECORD_DIRECTORIES.has(directory) && fileParts.length > 0 && fileParts.join('/').endsWith('.json'));
 }
 
 /** Whether a path is a file only Atlas writes for the library itself. */
