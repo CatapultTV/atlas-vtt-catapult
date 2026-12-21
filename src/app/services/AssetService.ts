@@ -38,7 +38,7 @@ import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 import { askToRecreateAtlasStorage } from '../ui/missingAtlasStorageModal';
-import { hasExistingAtlasInstallation, resolveAtlasStoragePath, updateAtlasStoragePath } from '../atlasStorageInit';
+import { ensureAtlasStorageRoot } from '../atlasStorageInit';
 
 export interface BaseAsset {
   id: string;
@@ -262,7 +262,6 @@ export class AssetService {
   private app: App;
   private metadata: AssetMetadata | null = null;
   private initialization: Promise<void> | null = null;
-  private missingStoragePrompted = false;
   /** Held by work that must not interleave with re-reading or checking the index, such as an import. */
   private readonly indexLock = new SerialLock();
   /** Metadata writes, in the order they were requested. */
@@ -304,10 +303,7 @@ export class AssetService {
   }
 
   private async initializeStorage(): Promise<void> {
-    if (!(await this.prepareStorageRoot())) {
-      this.initialization = null;
-      return;
-    }
+    await ensureAtlasStorageRoot(this.app);
     await this.ensureDirectory(ATLAS_VTT_DIR);
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
@@ -363,29 +359,18 @@ export class AssetService {
     }
   }
 
-  private async prepareStorageRoot(): Promise<boolean> {
-    if (this.app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
-      this.missingStoragePrompted = false;
-      return true;
-    }
-    if (!hasExistingAtlasInstallation()) return true;
-    if (this.missingStoragePrompted) return false;
-
-    this.missingStoragePrompted = true;
-    const recreate = await askToRecreateAtlasStorage(this.app, ATLAS_VTT_DIR);
-    resolveAtlasStoragePath(this.app);
-    if (this.app.vault.getFolderByPath(ATLAS_VTT_DIR)) return true;
-    return recreate;
-  }
-
   private async ensureDirectory(path: string): Promise<void> {
-    if (path !== ATLAS_VTT_DIR && path.startsWith(`${ATLAS_VTT_DIR}/`) && !(await this.prepareStorageRoot())) return;
+    const rootAtCall = ATLAS_VTT_DIR;
+    if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
+      const relative = path.slice(rootAtCall.length);
+      const resolvedRoot = await ensureAtlasStorageRoot(this.app);
+      path = resolvedRoot + relative;
+    }
     try {
       const folder = this.app.vault.getAbstractFileByPath(path);
       if (!folder) {
         // Only create if it doesn't exist
         await this.app.vault.createFolder(path);
-        if (path === ATLAS_VTT_DIR) updateAtlasStoragePath(this.app, path);
       }
     } catch (e) {
       // Silently handle "folder already exists" errors
@@ -396,7 +381,12 @@ export class AssetService {
   }
 
   private async ensureDirectoryViaAdapter(path: string): Promise<void> {
-    if (!(await this.prepareStorageRoot())) return;
+    const rootAtCall = ATLAS_VTT_DIR;
+    if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
+      const relative = path.slice(rootAtCall.length);
+      const resolvedRoot = await ensureAtlasStorageRoot(this.app);
+      path = resolvedRoot + relative;
+    }
     await ensureAdapterFolder(this.app, path);
   }
 
