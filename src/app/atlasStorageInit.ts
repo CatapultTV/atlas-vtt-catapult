@@ -1,7 +1,6 @@
 import { TFolder, type App } from 'obsidian';
 import { setAtlasStoragePath, ATLAS_VTT_DIR } from './services/assetPaths';
 import { setLibraryStoragePath } from './services/library/libraryPaths';
-import { askToRecreateAtlasStorage } from './ui/missingAtlasStorageModal';
 
 const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
 let app: App | null = null;
@@ -55,6 +54,7 @@ export async function ensureAtlasStorageRoot(appInstance: App): Promise<string> 
 
   if (!missingStoragePrompted) {
     missingStoragePrompted = true;
+    const { askToRecreateAtlasStorage } = await import('./ui/missingAtlasStorageModal');
     const recreate = await askToRecreateAtlasStorage(appInstance, ATLAS_VTT_DIR);
     resolveAtlasStoragePath(appInstance);
     if (appInstance.vault.getFolderByPath(ATLAS_VTT_DIR)) return ATLAS_VTT_DIR;
