@@ -81,11 +81,13 @@ export function registerVaultSync(plugin: Plugin): void {
   const scheduleCheck = debounce(() => {
     const storageMove = pendingStorageMove;
     pendingStorageMove = null;
-    if (storageMove) {
-      getLoadedAtlasView(app)?.handleFolderRenamed(storageMove.from, storageMove.to, true);
-      app.workspace.trigger(REFRESH_ASSETS);
-    }
-    runInBackground(check(), 'Checking Atlas files against the vault');
+    const checking = check().finally(() => {
+      if (storageMove) {
+        getLoadedAtlasView(app)?.handleFolderRenamed(storageMove.from, storageMove.to, true);
+        app.workspace.trigger(REFRESH_ASSETS);
+      }
+    });
+    runInBackground(checking, 'Checking Atlas files against the vault');
   }, SETTLE_MS, true);
   plugin.register(() => scheduleCheck.cancel());
   plugin.register(() => assets.cancelScheduledChecks());
