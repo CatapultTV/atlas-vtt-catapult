@@ -79,6 +79,11 @@ async function createStorageFolder(appInstance: App): Promise<void> {
 
 function waitForStorageFolder(appInstance: App): Promise<string> {
   if (waitingForStorage) return waitingForStorage;
+  const found = appInstance.vault.getAllFolders().find((folder) => folder.name === 'atlas-vtt');
+  if (found) {
+    updateAtlasStoragePath(appInstance, found.path);
+    return Promise.resolve(found.path);
+  }
   waitingForStorage = new Promise((resolve) => {
     const finish = (file: TFolder): void => {
       updateAtlasStoragePath(appInstance, file.path);
@@ -92,8 +97,6 @@ function waitForStorageFolder(appInstance: App): Promise<string> {
     };
     const renamed = appInstance.vault.on('rename', (file) => check(file));
     const created = appInstance.vault.on('create', check);
-    const found = appInstance.vault.getAllFolders().find((folder) => folder.name === 'atlas-vtt');
-    if (found) finish(found);
   });
   return waitingForStorage;
 }
