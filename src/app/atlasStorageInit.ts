@@ -7,13 +7,14 @@ let app: App | null = null;
 let existingInstallation = false;
 let missingStoragePrompted = false;
 let waitingForStorage: Promise<string> | null = null;
+let ensuringStorageRoot: Promise<string> | null = null;
 
 /** Resolve an existing installation before any service can create the default folder. */
 export function resolveAtlasStoragePath(appInstance: App): boolean {
-  const remembered: unknown = appInstance.loadLocalStorage(STORAGE_PATH_KEY);
+  const remembered: unknown = appInstance.loadLocalStorage?.(STORAGE_PATH_KEY);
   const rememberedPath = typeof remembered === 'string' && remembered.length > 0 ? remembered : null;
   const rememberedFolder = rememberedPath ? appInstance.vault.getFolderByPath(rememberedPath) : null;
-  const folders = appInstance.vault.getAllFolders()
+  const folders = (appInstance.vault.getAllFolders?.() ?? [])
     .filter((folder) => folder.name === 'atlas-vtt')
     .sort((a, b) => a.path.split('/').length - b.path.split('/').length || a.path.localeCompare(b.path));
   const selectedPath = rememberedFolder?.path ?? folders[0]?.path ?? rememberedPath ?? 'atlas-vtt';
@@ -21,7 +22,7 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
   setAtlasStoragePath(selectedPath);
   setLibraryStoragePath();
   existingInstallation = rememberedPath !== null || folders.length > 0;
-  if (existingInstallation) appInstance.saveLocalStorage(STORAGE_PATH_KEY, selectedPath);
+  if (existingInstallation) appInstance.saveLocalStorage?.(STORAGE_PATH_KEY, selectedPath);
   return existingInstallation;
 }
 
@@ -37,11 +38,22 @@ export function updateAtlasStoragePath(appInstance: App, path: string): void {
   setLibraryStoragePath();
   existingInstallation = true;
   missingStoragePrompted = false;
-  appInstance.saveLocalStorage(STORAGE_PATH_KEY, path);
+  appInstance.saveLocalStorage?.(STORAGE_PATH_KEY, path);
 }
 
 /** Creates a new root for a first installation, or asks before restoring an existing one. */
-export async function ensureAtlasStorageRoot(appInstance: App): Promise<string> {
+export function ensureAtlasStorageRoot(appInstance: App): Promise<string> {
+  if (ensuringStorageRoot) return ensuringStorageRoot;
+
+  const operation = ensureAtlasStorageRootOnce(appInstance);
+  ensuringStorageRoot = operation.finally(() => {
+    if (ensuringStorageRoot === operation || ensuringStorageRoot === wrapped) ensuringStorageRoot = null;
+  });
+  const wrapped = ensuringStorageRoot;
+  return wrapped;
+}
+
+async function ensureAtlasStorageRootOnce(appInstance: App): Promise<string> {
   if (appInstance.vault.getFolderByPath(ATLAS_VTT_DIR)) {
     missingStoragePrompted = false;
     return ATLAS_VTT_DIR;
