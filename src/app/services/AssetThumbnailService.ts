@@ -104,11 +104,11 @@ export class AssetThumbnailService {
   /** The thumbnail file of `asset` the vault holds: the recorded one, else the same thumbnail in the other format. */
   private storedThumbnail(asset: ThumbnailAsset): string | undefined {
     if (asset.thumbnailPath === undefined) return undefined;
-    return thumbnailFiles(asset.thumbnailPath).find((path) => this.isFile(path));
+    return thumbnailFiles(remapAtlasStoragePath(asset.thumbnailPath)).find((path) => this.isFile(path));
   }
 
   private isFile(path: string): boolean {
-    return this.app.vault.getAbstractFileByPath(path) instanceof TFile;
+    return this.app.vault.getAbstractFileByPath(remapAtlasStoragePath(path)) instanceof TFile;
   }
 
   /** Renders and writes the thumbnail of the image at `imagePath` (of an animated map: of its poster), returning the thumbnail's path. */
@@ -145,7 +145,7 @@ export class AssetThumbnailService {
 
   /** Moves a thumbnail its asset no longer uses to the trash; a failure is logged and leaves the file. */
   async tryDiscard(thumbnailPath: string): Promise<void> {
-    const file = this.app.vault.getAbstractFileByPath(thumbnailPath);
+    const file = this.app.vault.getAbstractFileByPath(remapAtlasStoragePath(thumbnailPath));
     if (!(file instanceof TFile)) return;
     try {
       await this.app.fileManager.trashFile(file);
@@ -273,6 +273,7 @@ export class AssetThumbnailService {
   }
 
   private async writeThumbnail(path: string, content: ArrayBuffer): Promise<void> {
+    path = remapAtlasStoragePath(path);
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) {
       await this.app.vault.modifyBinary(existing, content);
