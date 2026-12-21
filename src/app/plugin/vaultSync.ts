@@ -15,6 +15,7 @@ import { presentedSceneOf } from '../services/presentedScene';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
 import { REFRESH_ASSETS } from '../services/assetEvents';
+import { updateAtlasStoragePath } from '../atlasStorageInit';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -115,8 +116,12 @@ export function registerVaultSync(plugin: Plugin): void {
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
       if (libraryFolder.isLeaving(oldPath, file.path)) {
-        // Atlas reads its library at its own place alone. Nothing follows a library that left, and nothing in it
-        // is rewritten, so it is whole when the folder is back, also when Atlas does not see it come back.
+        // The root rename is the authoritative new path; update it before any window or service reloads.
+        if (oldPath === ATLAS_VTT_DIR && file instanceof TFolder) {
+          updateAtlasStoragePath(app, file.path);
+          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
+          app.workspace.trigger(REFRESH_ASSETS);
+        }
         if (oldPath === ATLAS_VTT_DIR) showNotice(t('index.folderMoved', { folder: ATLAS_VTT_DIR, path: file.path }), 0);
         if (isScenePath(oldPath)) closeMapTab(app, oldPath);
       } else if (file instanceof TFolder) {
