@@ -1,7 +1,7 @@
 import { App, TFile } from 'obsidian';
 import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
-import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { ATLAS_VTT_DIR, remapAtlasStoragePath } from '../services/assetPaths';
 
 export interface MigrationMapping {
     oldPath: string | RegExp;
