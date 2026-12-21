@@ -33,9 +33,12 @@ export function snapshotOwnerOf(path: string): { collectionId: string; sceneId: 
   const prefix = `${COLLECTIONS_DIR}/`;
   if (!currentPath.startsWith(prefix)) return null;
   const parts = currentPath.slice(prefix.length).split('/');
-  if (parts.length !== 4 || parts[1] !== SNAPSHOTS_FOLDER || !parts[0] || !parts[2] || !parts[3]) return null;
-  return { collectionId: parts[0], sceneId: parts[2] };
+  const collectionId = parts[0];
+  const sceneId = parts[2];
+  if (parts.length !== 4 || parts[1] !== SNAPSHOTS_FOLDER || !collectionId || !sceneId || !parts[3]) return null;
+  return { collectionId, sceneId };
 }
+
 /** Whether `path` is a snapshot's JSON file in a scene's snapshot folder. */
 export const isSnapshotJsonPath = (path: string): boolean => path.endsWith('.json') && snapshotOwnerOf(path) !== null;
 
