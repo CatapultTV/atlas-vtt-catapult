@@ -579,7 +579,7 @@ export class AtlasView extends FileView {
       if (tab.filePath !== oldPath && !tab.filePath.startsWith(`${oldPath}/`)) continue;
       const path = newPath + tab.filePath.slice(oldPath.length);
       const file = this.app.vault.getFileByPath(path);
-      tabs.updateTabFilePath(tab.filePath, path, file?.basename ?? path.slice(path.lastIndexOf('/') + 1));
+      tabs.updateTabFilePath(tab.filePath, path, file?.basename ?? path.slice(path.lastIndexOf('/') + 1).replace(/\\.atlasmap$/, ''));
     }
 
     if (!newMapPath) return;
