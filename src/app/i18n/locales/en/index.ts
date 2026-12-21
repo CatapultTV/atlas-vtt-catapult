@@ -225,7 +225,7 @@ export const en = {
   ...token,
   ...image,
   'storage.missingTitle': 'Atlas storage folder missing',
-  'storage.missingMessage': 'Atlas could not find its existing storage folder at "{path}". Would you like to recreate it or wait?',
+  'storage.missingMessage': 'Atlas could not find its existing storage folder at "{path}". Recreate it now, or wait while Atlas looks for it again?',
   'storage.recreate': 'Recreate folder',
   'storage.wait': 'Wait',
   'index.unreadable': 'Atlas VTT could not read its asset index ({path}) and left it untouched. Restart Obsidian to try again.',
