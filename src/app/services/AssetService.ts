@@ -37,7 +37,6 @@ import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
-import { askToRecreateAtlasStorage } from '../ui/missingAtlasStorageModal';
 import { ensureAtlasStorageRoot } from '../atlasStorageInit';
 
 export interface BaseAsset {
