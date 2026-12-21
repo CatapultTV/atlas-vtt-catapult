@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
 import { THUMBNAIL_DIR } from './assetPaths';
+export { THUMBNAIL_DIR } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
 import { renderThumbnail, type ThumbnailSpec } from '../imageProcessing/imageProcessing';
