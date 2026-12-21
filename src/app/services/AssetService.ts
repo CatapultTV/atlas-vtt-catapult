@@ -11,7 +11,7 @@ import { SerialLock } from '../utils/serialLock';
 import { runInBackground } from '../utils/backgroundTask';
 import { preserveUnreadableMetadata, readStoredMetadata, type StoredMetadata } from './assetMetadataFile';
 import { collectionNameKey, uniqueCollectionName } from './collectionNaming';
-import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR } from './assetPaths';
+import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR, remapAtlasStoragePath } from './assetPaths';
 import { planFolderNameFixes } from './collectionFolderNames';
 import { migrateInstallRecords } from './collectionBundle/installRecord';
 import { createCollectionRecord, derivedCollectionRecord, defaultCollectionIdOf, forgetCollection, INITIAL_COLLECTION_ID, moveCollectionRecord, numberedCollectionName, prettifyIdentifier } from './collectionRecords';
@@ -360,6 +360,7 @@ export class AssetService {
   }
 
   private async ensureDirectory(path: string): Promise<void> {
+    path = remapAtlasStoragePath(path);
     const rootAtCall = ATLAS_VTT_DIR;
     if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
       const relative = path.slice(rootAtCall.length);
@@ -381,6 +382,7 @@ export class AssetService {
   }
 
   private async ensureDirectoryViaAdapter(path: string): Promise<void> {
+    path = remapAtlasStoragePath(path);
     const rootAtCall = ATLAS_VTT_DIR;
     if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
       const relative = path.slice(rootAtCall.length);
@@ -391,8 +393,8 @@ export class AssetService {
   }
 
   private async ensureCollectionStructure(collectionName: string): Promise<void> {
+    await this.ensureDirectory(`${COLLECTIONS_DIR}/${collectionName}`);
     const collectionPath = `${COLLECTIONS_DIR}/${collectionName}`;
-    await this.ensureDirectory(collectionPath);
     
     // Ensure all subdirectories exist ('assets' is global, not per collection)
     const subdirs = ['tokens', 'notes', 'statblocks', 'maps', 'characters', 'scenes', 'encounters', 'players'];
