@@ -24,7 +24,7 @@ let RECORD_FILE_PATTERN = recordFilePattern();
 let INSTALL_FILE_PATTERN = installFilePattern();
 
 function collectionFilePattern(): RegExp {
-  return new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${COLLECTION_FILE.replace('.', '\\\\.')}$`);
+  return new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${COLLECTION_FILE.replace('.', '\\.')}$`);
 }
 
 function recordFilePattern(): RegExp {
@@ -32,7 +32,7 @@ function recordFilePattern(): RegExp {
 }
 
 function installFilePattern(): RegExp {
-  return new RegExp(`^${COLLECTIONS_DIR}/[^/]+/${INSTALL_FILE.replace('.', '\\\\.')}$`);
+  return new RegExp(`^${COLLECTIONS_DIR}/[^/]+/${INSTALL_FILE.replace('.', '\\.')}$`);
 }
 
 /** Updates paths and matchers when the storage folder is moved. */
