@@ -7,6 +7,13 @@ export class LibraryFolderMoves {
   private movingFrom: string | null = null;
   private leavingFor: string | null = null;
 
+  /** Resets tracking after the storage folder is restored at a different location. */
+  reset(path: string): void {
+    this.rootPath = path;
+    this.movingFrom = null;
+    this.leavingFor = null;
+  }
+
   /** Whether this event belongs to the library folder leaving its previous location. */
   isLeaving(from: string, to: string): boolean {
     if (from === this.rootPath) {
