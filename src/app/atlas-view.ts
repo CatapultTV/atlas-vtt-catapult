@@ -567,12 +567,13 @@ export class AtlasView extends FileView {
   }
 
   /** Points what the scene names at or below a renamed folder at its new place, untracked like a renamed file. */
-  public handleFolderRenamed(oldPath: string, newPath: string): void {
+  public handleFolderRenamed(oldPath: string, newPath: string, reloadActiveMap = false): void {
     const oldMapPath = this.currentMapFilePath;
     const mapMoved = oldMapPath === oldPath || oldMapPath?.startsWith(`${oldPath}/`) === true;
     const newMapPath = mapMoved && oldMapPath ? newPath + oldMapPath.slice(oldPath.length) : null;
 
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
+    if (!reloadActiveMap) return;
 
     const tabs = this.tabMetaStore.getState();
     for (const tab of tabs.tabs) {
