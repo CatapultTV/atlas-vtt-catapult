@@ -174,12 +174,13 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     expect(somethingAtRoot(device)).toBe(false);
   });
 
-  it('holds no library while the folder is away, closes its open scene and says where the library is looked for', async () => {
+  it('keeps using the library at its new location without closing its open scene', async () => {
     const device = await library();
+    const before = await libraryOf(device);
 
     await moveInObsidian(device, ROOT, AWAY);
 
-    expect(await libraryOf(device, AWAY)).toEqual(await libraryOf(device, AWAY));
+    expect(await libraryOf(device, AWAY)).toEqual(before);
     expect(closeMapTab).not.toHaveBeenCalled();
     expect(showNotice).not.toHaveBeenCalled();
   });
@@ -235,7 +236,7 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     expect(await libraryOf(restarted)).toEqual(before);
   });
 
-  it('does not make the folder again once the GM deletes the empty one a start without the library made, and takes the library back', async () => {
+  it('does not create a second storage folder after restarting with the moved library', async () => {
     const device = await library();
     const before = await libraryOf(device);
 
