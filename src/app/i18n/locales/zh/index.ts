@@ -1,4 +1,5 @@
 import { mergeTranslations } from '../../mergeTranslations';
+import { storage } from './storage';
 import type { Translation } from '../../types';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
@@ -134,6 +135,7 @@ import { videoMap } from './videoMap';
 
 /** Simplified Chinese. Missing keys fall back to English. */
 export const zh: Translation = mergeTranslations(
+  storage,
   align,
   atlasLinks,
   am,
