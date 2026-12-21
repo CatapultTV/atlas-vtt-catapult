@@ -5,7 +5,7 @@ import type { CollectionMetadata } from '../AssetService';
 import { mapStrings } from '../../utils/mapStrings';
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { isRecord } from '../../utils/guards';
-import { installFilePath } from '../library/libraryPaths';
+import { INSTALL_FILE, installFilePath } from '../library/libraryPaths';
 
 export { COLLECTION_DATA_DIR };
 
@@ -141,13 +141,14 @@ export async function readInstallRecord(app: App, collection: InstalledCollectio
 }
 
 export async function writeInstallRecord(app: App, record: InstallRecord): Promise<void> {
-  const path = installFilePath(record.collectionId);
+  let path = installFilePath(record.collectionId);
   const content = JSON.stringify(record);
   const file = app.vault.getFileByPath(path);
   if (file) {
     await app.vault.process(file, () => content);
   } else {
-    await ensureFolder(app, collectionFolderPath(record.collectionId));
+    const folder = await ensureFolder(app, collectionFolderPath(record.collectionId));
+    path = `${folder.path}/${INSTALL_FILE}`;
     await app.vault.create(path, content);
   }
 }
