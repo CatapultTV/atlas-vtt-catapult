@@ -1,5 +1,7 @@
 import { App, TFile } from 'obsidian';
-import { ATLAS_VTT_DIR } from './assetPaths';
+import { ATLAS_VTT_DIR, remapAtlasStoragePath } from './assetPaths';
+import { ensureAtlasStorageRoot } from '../atlasStorageInit';
+import { runInBackground } from '../utils/backgroundTask';
 import { MapController } from '../MapController';
 import { EventEmitter } from '../utils/typedEmitter';
 import { RendererService } from './RendererService';
@@ -258,7 +260,14 @@ export class MapService {
     // Without this the view only shows an empty canvas
     const reason = describeError(error).replace(/^\[\w+\]\s*/, '');
     const storageIsMoving = filePath.startsWith(`${ATLAS_VTT_DIR}/`) && !this.app.vault.getFolderByPath(ATLAS_VTT_DIR);
-    if (!storageIsMoving) showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+    if (storageIsMoving) {
+      runInBackground(ensureAtlasStorageRoot(this.app).then(() => {
+        const resolvedPath = remapAtlasStoragePath(filePath);
+        if (!this.app.vault.getFileByPath(resolvedPath)) showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+      }), 'Checking the map after Atlas storage returns');
+    } else {
+      showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+    }
 
     // A load that failed before it switched the store leaves the previous map open and saved as before
     const mapStillLoaded = this.store.getState().mapLoaded;
