@@ -1,4 +1,5 @@
 import { mergeTranslations } from '../../mergeTranslations';
+import { storage } from './storage';
 import type { Translation } from '../../types';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
@@ -133,6 +134,7 @@ import { tableTv } from './tableTv';
 import { tabletDiag } from './tabletDiag';
 
 export const ru: Translation = mergeTranslations(
+  storage,
   align,
   atlasLinks,
   am,
