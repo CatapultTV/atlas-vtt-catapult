@@ -46,11 +46,12 @@ export function ensureAtlasStorageRoot(appInstance: App): Promise<string> {
   if (ensuringStorageRoot) return ensuringStorageRoot;
 
   const operation = ensureAtlasStorageRootOnce(appInstance);
-  ensuringStorageRoot = operation.finally(() => {
-    if (ensuringStorageRoot === operation || ensuringStorageRoot === wrapped) ensuringStorageRoot = null;
-  });
-  const wrapped = ensuringStorageRoot;
-  return wrapped;
+  ensuringStorageRoot = operation;
+  void operation.then(
+    () => { if (ensuringStorageRoot === operation) ensuringStorageRoot = null; },
+    () => { if (ensuringStorageRoot === operation) ensuringStorageRoot = null; },
+  );
+  return operation;
 }
 
 async function ensureAtlasStorageRootOnce(appInstance: App): Promise<string> {
