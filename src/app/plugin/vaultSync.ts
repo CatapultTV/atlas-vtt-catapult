@@ -63,6 +63,7 @@ export function registerVaultSync(plugin: Plugin): void {
   // and a trash here would sync back to it. The device that deletes a scene trashes them.
   const deleted = new Set<string>();
   const deletedMaps = new Set<string>();
+  let pendingStorageMove: { from: string; to: string } | null = null;
   const check = async (): Promise<void> => {
     const seen = new Set(deleted);
     const maps = [...deletedMaps];
@@ -77,7 +78,15 @@ export function registerVaultSync(plugin: Plugin): void {
       presentedSceneOf(app).mapDeleted(map);
     }
   };
-  const scheduleCheck = debounce(() => runInBackground(check(), 'Checking Atlas files against the vault'), SETTLE_MS, true);
+  const scheduleCheck = debounce(() => {
+    const storageMove = pendingStorageMove;
+    pendingStorageMove = null;
+    if (storageMove) {
+      getLoadedAtlasView(app)?.handleFolderRenamed(storageMove.from, storageMove.to, true);
+      app.workspace.trigger(REFRESH_ASSETS);
+    }
+    runInBackground(check(), 'Checking Atlas files against the vault');
+  }, SETTLE_MS, true);
   plugin.register(() => scheduleCheck.cancel());
   plugin.register(() => assets.cancelScheduledChecks());
 
@@ -170,7 +179,10 @@ export function registerVaultSync(plugin: Plugin): void {
         if (file instanceof TFolder && file.name === 'atlas-vtt' && !app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
           const oldPath = ATLAS_VTT_DIR;
           updateAtlasStoragePath(app, file.path);
-          if (oldPath !== file.path) pendingStorageMove = { from: oldPath, to: file.path };
+          if (oldPath !== file.path) {
+            pendingStorageMove = { from: oldPath, to: file.path };
+            scheduleCheck();
+          }
           runInBackground(assets.initialize(), 'Initializing the recreated Atlas storage folder');
         }
         if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
