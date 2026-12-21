@@ -270,21 +270,23 @@ export function mapThumbnailPath(mapPath: string): string {
  */
 export function getDataFilePath(originalPath: string): string {
     const root = ATLAS_VTT_DIR;
+    const prefix = `${root}/`;
+    if (!originalPath.startsWith(prefix)) return originalPath;
+    const relativePath = originalPath.slice(prefix.length);
     const data = `${root}/.atlas-data`;
-    if (originalPath === `${root}/settings.json`) return `${data}/settings.json`;
-    if (originalPath === `${root}/global-soundboard.json`) return `${data}/global-soundboard.json`;
-    if (originalPath.endsWith('collections-metadata.json')) return `${data}/collections-metadata.json`;
-    if (originalPath === `${root}/assets-metadata.json`) return `${data}/assets-metadata.json`;
-    const rootPattern = root.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+    if (relativePath === 'settings.json') return `${data}/settings.json`;
+    if (relativePath === 'global-soundboard.json') return `${data}/global-soundboard.json`;
+    if (relativePath.endsWith('collections-metadata.json')) return `${data}/collections-metadata.json`;
+    if (relativePath === 'assets-metadata.json') return `${data}/assets-metadata.json`;
     const mappings: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
-        [new RegExp('^' + rootPattern + '/collections/([^/]+)/playlists/(.+\\\\.json)$'), (match) => `${data}/collections/${match[1]}/playlists/${match[2]}`],
-        [new RegExp('^' + rootPattern + '/collections/([^/]+)/playlists\\\\.json$'), (match) => `${data}/collections/${match[1]}/playlists.json`],
-        [new RegExp('^' + rootPattern + '/collections/([^/]+)/ambient/(.+\\\\.json)$'), (match) => `${data}/collections/${match[1]}/ambient/${match[2]}`],
-        [new RegExp('^' + rootPattern + '/collections/([^/]+)/music/\\\\.metadata/(.+\\\\.json)$'), (match) => `${data}/collections/${match[1]}/music/.metadata/${match[2]}`],
-        [new RegExp('^' + rootPattern + '/collections/([^/]+)/maps/(.+\\\\.thumb\\\\.jpg)$'), (match) => `${data}/collections/${match[1]}/maps/${match[2]}`],
+        [new RegExp('^collections/([^/]+)/playlists/(.+[.]json)$'), (match) => `${data}/collections/${match[1]}/playlists/${match[2]}`],
+        [new RegExp('^collections/([^/]+)/playlists[.]json$'), (match) => `${data}/collections/${match[1]}/playlists.json`],
+        [new RegExp('^collections/([^/]+)/ambient/(.+[.]json)$'), (match) => `${data}/collections/${match[1]}/ambient/${match[2]}`],
+        [new RegExp('^collections/([^/]+)/music/[.]metadata/(.+[.]json)$'), (match) => `${data}/collections/${match[1]}/music/.metadata/${match[2]}`],
+        [new RegExp('^collections/([^/]+)/maps/(.+[.]thumb[.]jpg)$'), (match) => `${data}/collections/${match[1]}/maps/${match[2]}`],
     ];
     for (const [pattern, target] of mappings) {
-        const match = originalPath.match(pattern);
+        const match = relativePath.match(pattern);
         if (match) return target(match);
     }
     return originalPath;
