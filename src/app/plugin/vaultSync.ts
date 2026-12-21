@@ -131,7 +131,6 @@ export function registerVaultSync(plugin: Plugin): void {
           pendingStorageMove = { from: oldPath, to: file.path };
           getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, false, true);
         }
-        if (isScenePath(oldPath)) closeMapTab(app, oldPath);
         if (oldPath !== file.path && file instanceof TFolder && file.name === 'atlas-vtt') {
           runInBackground(assets.initialize(), 'Initializing the moved Atlas storage folder');
         }
