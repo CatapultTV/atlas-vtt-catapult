@@ -3,6 +3,7 @@ import { t } from '../i18n';
 export let ATLAS_VTT_DIR = 'atlas-vtt';
 export let COLLECTIONS_DIR = `${ATLAS_VTT_DIR}/collections`;
 export let GLOBAL_ASSETS_DIR = `${ATLAS_VTT_DIR}/assets`;
+export let THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
 
 let COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
 
@@ -13,6 +14,7 @@ export function setAtlasStoragePath(path: string): void {
   ATLAS_VTT_DIR = normalized;
   COLLECTIONS_DIR = `${normalized}/collections`;
   GLOBAL_ASSETS_DIR = `${normalized}/assets`;
+  THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
   COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
 }
 
