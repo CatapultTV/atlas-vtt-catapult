@@ -60,8 +60,12 @@ export const snapshotThumbnailPath = (folder: string, id: string): string => `${
 
 /** The collection and scene a file in a scene's snapshot folder belongs to, or null for any other path. */
 export function snapshotOwnerOf(path: string): { collectionId: string; sceneId: string } | null {
-  const match = snapshotFilePattern().exec(remapAtlasStoragePath(path));
-  return match ? { collectionId: match[1]!, sceneId: match[2]! } : null;
+  const currentPath = remapAtlasStoragePath(path);
+  const prefix = `${COLLECTIONS_DIR}/`;
+  if (!currentPath.startsWith(prefix)) return null;
+  const parts = currentPath.slice(prefix.length).split('/');
+  if (parts.length !== 4 || parts[1] !== SNAPSHOTS_FOLDER || !parts[0] || !parts[2] || !parts[3]) return null;
+  return { collectionId: parts[0], sceneId: parts[2] };
 }
 
 /** Whether `path` is a snapshot's JSON file in a scene's snapshot folder. */
