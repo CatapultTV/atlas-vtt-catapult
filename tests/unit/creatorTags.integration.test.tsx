@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TFolder, type TAbstractFile } from 'obsidian';
 import { AssetService } from '../../src/app/services/AssetService';
+import { resolveAtlasStoragePath } from '../../src/app/atlasStorageInit';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
 import CreateSceneModal from '../../src/app/packages/components/asset-manager/CreateSceneModal';
@@ -39,6 +40,7 @@ const app = {
 };
 
 beforeEach(() => {
+  resolveAtlasStoragePath(app as any);
   vi.clearAllMocks();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   URL.createObjectURL = vi.fn(() => 'blob:art');
