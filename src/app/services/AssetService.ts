@@ -38,7 +38,7 @@ import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 import { ensureAtlasStorageRoot } from '../atlasStorageInit';
-import { remappedAsset, remappedCollection } from './remapStoredAssetPaths';
+import { collectionIdForMap, findTokenByImagePath, remappedAsset, remappedCollection } from './remapStoredAssetPaths';
 
 export interface BaseAsset {
   id: string;
@@ -1632,30 +1632,12 @@ export class AssetService {
 
   /** The library token drawn with this artwork, read from the loaded index. */
   findTokenAssetByImagePath(imagePath: string): TokenAsset | null {
-    if (!this.metadata) return null;
-    const target = remapAtlasStoragePath(imagePath);
-    const asset = Object.values(this.metadata.assets).find(
-      (candidate): candidate is TokenAsset => candidate.type === 'token' && remapAtlasStoragePath(candidate.imagePath) === target,
-    );
-    if (!asset) return null;
-    return remappedAsset(asset, remapAtlasStoragePath);
+    return this.metadata ? findTokenByImagePath(this.metadata, imagePath, remapAtlasStoragePath) as TokenAsset | null : null;
   }
 
   /** Get the collection ID that a given map file belongs to */
   getCollectionForMap(mapFilePath: string): string | null {
-    if (!this.metadata) return null;
-    mapFilePath = remapAtlasStoragePath(mapFilePath);
-    // Maps live under atlas-vtt/collections/{collectionId}/scenes/
-    const match = mapFilePath.match(/collections\/([^/]+)\//);
-    const candidate = match?.[1];
-    if (!candidate) {
-      return null;
-    }
-    if (this.metadata.collections[candidate]) {
-      return candidate;
-    }
-    const normalized = candidate.toLowerCase();
-    return Object.keys(this.metadata.collections).find((id) => id.toLowerCase() === normalized) ?? null;
+    return this.metadata ? collectionIdForMap(this.metadata, mapFilePath, remapAtlasStoragePath) : null;
   }
 
   /**
