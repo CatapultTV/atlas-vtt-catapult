@@ -81,7 +81,18 @@ export function registerVaultSync(plugin: Plugin): void {
   const scheduleCheck = debounce(() => {
     const storageMove = pendingStorageMove;
     pendingStorageMove = null;
-    const checking = check().finally(() => {
+    const checking = (async (): Promise<void> => {
+      if (storageMove) {
+        // A root move is not a library edit. Its files and contents are unchanged;
+        // rebasing the in-memory stamps avoids treating every file as deleted and copied.
+        await assets.initialize();
+        assets.followStorageFolderMove();
+        deleted.clear();
+        deletedMaps.clear();
+        return;
+      }
+      await check();
+    })().finally(() => {
       if (storageMove) {
         getLoadedAtlasView(app)?.handleFolderRenamed(storageMove.from, storageMove.to, true);
         app.workspace.trigger(REFRESH_ASSETS);
@@ -128,6 +139,7 @@ export function registerVaultSync(plugin: Plugin): void {
         // The root rename is the authoritative new path; update it before any window or service reloads.
         if (oldPath === ATLAS_VTT_DIR && file instanceof TFolder) {
           updateAtlasStoragePath(app, file.path);
+          assets.followStorageFolderMove();
           pendingStorageMove = { from: oldPath, to: file.path };
           getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, false, true);
         }
@@ -190,6 +202,7 @@ export function registerVaultSync(plugin: Plugin): void {
           const oldPath = ATLAS_VTT_DIR;
           updateAtlasStoragePath(app, file.path);
           libraryFolder.reset(file.path);
+          assets.followStorageFolderMove();
           pendingStorageMove = { from: oldPath, to: file.path };
           getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, false, true);
           scheduleCheck();
