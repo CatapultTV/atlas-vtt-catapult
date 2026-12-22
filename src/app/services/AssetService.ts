@@ -38,7 +38,7 @@ import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 import { ensureAtlasStorageRoot } from '../atlasStorageInit';
-import { remapAssetStoragePaths, remapCollectionStoragePaths } from './remapStoredAssetPaths';
+import { remappedAsset, remappedCollection } from './remapStoredAssetPaths';
 
 export interface BaseAsset {
   id: string;
@@ -743,20 +743,12 @@ export class AssetService {
   async getCollections(): Promise<CollectionMetadata[]> {
     await this.ensureLoaded();
 
-    return Object.values(this.metadata!.collections).map((collection) => {
-      const copy = structuredClone(collection);
-      remapCollectionStoragePaths(copy, remapAtlasStoragePath);
-      return copy;
-    });
+    return Object.values(this.metadata!.collections).map((collection) => remappedCollection(collection, remapAtlasStoragePath));
   }
 
   /** The collections of the index as loaded, without waiting for it; none before it has loaded. */
   loadedCollections(): CollectionMetadata[] {
-    return Object.values(this.metadata?.collections ?? {}).map((collection) => {
-      const copy = structuredClone(collection);
-      remapCollectionStoragePaths(copy, remapAtlasStoragePath);
-      return copy;
-    });
+    return Object.values(this.metadata?.collections ?? {}).map((collection) => remappedCollection(collection, remapAtlasStoragePath));
   }
 
   /** The collection new content goes to when none is chosen; it cannot be deleted. */
@@ -1084,11 +1076,7 @@ export class AssetService {
       assets = filteredByType;
     }
 
-    return assets.map((asset) => {
-      const copy = structuredClone(asset);
-      remapAssetStoragePaths(copy, remapAtlasStoragePath);
-      return copy;
-    });
+    return assets.map((asset) => remappedAsset(asset, remapAtlasStoragePath));
   }
 
   async getAssetById(id: string): Promise<Asset | null> {
@@ -1096,9 +1084,7 @@ export class AssetService {
 
     const asset = this.metadata!.assets[id];
     if (!asset) return null;
-    const copy = structuredClone(asset);
-    remapAssetStoragePaths(copy, remapAtlasStoragePath);
-    return copy;
+    return remappedAsset(asset, remapAtlasStoragePath);
   }
 
   async updateAsset(id: string, updates: AssetUpdates): Promise<void> {
@@ -1197,9 +1183,7 @@ export class AssetService {
     await this.ensureLoaded();
     const collection = this.metadata!.collections[collectionId];
     if (!collection) return null;
-    const copy = structuredClone(collection);
-    remapCollectionStoragePaths(copy, remapAtlasStoragePath);
-    return copy;
+    return remappedCollection(collection, remapAtlasStoragePath);
   }
 
   async findCollectionByUid(uid: string): Promise<CollectionMetadata | null> {
@@ -1643,9 +1627,7 @@ export class AssetService {
   getCollectionSettings(collectionId: string): CollectionSettings {
     const collection = this.metadata?.collections[collectionId];
     if (!collection?.settings) return { conditions: [] };
-    const copy = structuredClone(collection);
-    remapCollectionStoragePaths(copy, remapAtlasStoragePath);
-    return copy.settings;
+    return remappedCollection(collection, remapAtlasStoragePath).settings;
   }
 
   /** The library token drawn with this artwork, read from the loaded index. */
@@ -1656,9 +1638,7 @@ export class AssetService {
       (candidate): candidate is TokenAsset => candidate.type === 'token' && remapAtlasStoragePath(candidate.imagePath) === target,
     );
     if (!asset) return null;
-    const copy = structuredClone(asset);
-    remapAssetStoragePaths(copy, remapAtlasStoragePath);
-    return copy;
+    return remappedAsset(asset, remapAtlasStoragePath);
   }
 
   /** Get the collection ID that a given map file belongs to */
