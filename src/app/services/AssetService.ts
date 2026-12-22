@@ -425,7 +425,6 @@ export class AssetService {
     const stored = await this.readStoredMetadata();
     if (stored.kind === 'current') this.metadata = this.withoutBookkeeping(stored.metadata);
     if (stored.kind === 'legacy') await this.migrateFromOldFormat(stored.metadata);
-    if (this.metadata) remapStoredAssetPaths(this.metadata, remapAtlasStoragePath);
     await this.automatically(async () => {
       if (stored.kind === 'missing') this.metadata = await this.createDefaultMetadata();
       if (stored.kind === 'unreadable') await this.startOverFromUnreadableMetadata(stored);
@@ -440,7 +439,6 @@ export class AssetService {
   /** Called after Obsidian reports a move of the storage root. Does not write the moved files. */
   followStorageFolderMove(): void {
     this.library.restore(this.library.bookkeeping);
-    this.remapStoredAssetPaths();
     this.libraryAway = false;
   }
 
