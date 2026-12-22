@@ -13,7 +13,7 @@ let previousStorageRoot: string | null = null;
 export function setAtlasStoragePath(path: string): void {
   const normalized = path.replace(/^\/+|\/+$/g, '');
   if (!normalized) throw new Error('Atlas storage path cannot be empty');
-  if (normalized !== ATLAS_VTT_DIR) previousStorageRoot = ATLAS_VTT_DIR;
+  if (normalized !== ATLAS_VTT_DIR && previousStorageRoot === null) previousStorageRoot = ATLAS_VTT_DIR;
   ATLAS_VTT_DIR = normalized;
   COLLECTIONS_DIR = `${normalized}/collections`;
   GLOBAL_ASSETS_DIR = `${normalized}/assets`;
