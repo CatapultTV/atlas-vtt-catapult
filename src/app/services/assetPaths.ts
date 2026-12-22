@@ -36,13 +36,16 @@ export const collectionFolderPath = (id: string): string => `${COLLECTIONS_DIR}/
 
 /** The id of a collection folder (e.g. `atlas-vtt/collections/goblins` → `goblins`), or null for any other path. */
 export function collectionIdOfFolder(path: string): string | null {
+  path = remapAtlasStoragePath(path);
   const id = path.startsWith(COLLECTIONS_PREFIX) ? path.slice(COLLECTIONS_PREFIX.length) : '';
   return id && !id.includes('/') ? id : null;
 }
 
 /** The collection whose folder holds a path, or null. */
 export function collectionIdOfPath(path: string | null | undefined): string | null {
-  if (!path?.startsWith(COLLECTIONS_PREFIX)) return null;
+  if (!path) return null;
+  path = remapAtlasStoragePath(path);
+  if (!path.startsWith(COLLECTIONS_PREFIX)) return null;
   const rest = path.slice(COLLECTIONS_PREFIX.length);
   const slash = rest.indexOf('/');
   return slash > 0 ? rest.slice(0, slash) : null;
