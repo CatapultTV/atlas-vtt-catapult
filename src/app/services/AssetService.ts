@@ -38,7 +38,7 @@ import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 import { ensureAtlasStorageRoot } from '../atlasStorageInit';
-import { remapStoredAssetPaths } from './remapStoredAssetPaths';
+import { remapAssetStoragePaths, remapCollectionStoragePaths } from './remapStoredAssetPaths';
 
 export interface BaseAsset {
   id: string;
@@ -743,12 +743,20 @@ export class AssetService {
   async getCollections(): Promise<CollectionMetadata[]> {
     await this.ensureLoaded();
 
-    return Object.values(this.metadata!.collections);
+    return Object.values(this.metadata!.collections).map((collection) => {
+      const copy = structuredClone(collection);
+      remapCollectionStoragePaths(copy, remapAtlasStoragePath);
+      return copy;
+    });
   }
 
   /** The collections of the index as loaded, without waiting for it; none before it has loaded. */
   loadedCollections(): CollectionMetadata[] {
-    return Object.values(this.metadata?.collections ?? {});
+    return Object.values(this.metadata?.collections ?? {}).map((collection) => {
+      const copy = structuredClone(collection);
+      remapCollectionStoragePaths(copy, remapAtlasStoragePath);
+      return copy;
+    });
   }
 
   /** The collection new content goes to when none is chosen; it cannot be deleted. */
@@ -1076,13 +1084,21 @@ export class AssetService {
       assets = filteredByType;
     }
 
-    return assets;
+    return assets.map((asset) => {
+      const copy = structuredClone(asset);
+      remapAssetStoragePaths(copy, remapAtlasStoragePath);
+      return copy;
+    });
   }
 
   async getAssetById(id: string): Promise<Asset | null> {
     await this.ensureLoaded();
 
-    return this.metadata!.assets[id] || null;
+    const asset = this.metadata!.assets[id];
+    if (!asset) return null;
+    const copy = structuredClone(asset);
+    remapAssetStoragePaths(copy, remapAtlasStoragePath);
+    return copy;
   }
 
   async updateAsset(id: string, updates: AssetUpdates): Promise<void> {
@@ -1179,12 +1195,20 @@ export class AssetService {
 
   async getCollection(collectionId: string): Promise<CollectionMetadata | null> {
     await this.ensureLoaded();
-    return this.metadata!.collections[collectionId] ?? null;
+    const collection = this.metadata!.collections[collectionId];
+    if (!collection) return null;
+    const copy = structuredClone(collection);
+    remapCollectionStoragePaths(copy, remapAtlasStoragePath);
+    return copy;
   }
 
   async findCollectionByUid(uid: string): Promise<CollectionMetadata | null> {
     await this.ensureLoaded();
-    return Object.values(this.metadata!.collections).find((collection) => collection.uid === uid) ?? null;
+    const collection = Object.values(this.metadata!.collections).find((candidate) => candidate.uid === uid);
+    if (!collection) return null;
+    const copy = structuredClone(collection);
+    remapCollectionStoragePaths(copy, remapAtlasStoragePath);
+    return copy;
   }
 
   /** Whether the starter tokens were added to this vault, on any device. */
@@ -1618,20 +1642,29 @@ export class AssetService {
   /** Get settings for a collection, returns defaults if none set */
   getCollectionSettings(collectionId: string): CollectionSettings {
     const collection = this.metadata?.collections[collectionId];
-    return collection?.settings ?? { conditions: [] };
+    if (!collection?.settings) return { conditions: [] };
+    const copy = structuredClone(collection);
+    remapCollectionStoragePaths(copy, remapAtlasStoragePath);
+    return copy.settings;
   }
 
   /** The library token drawn with this artwork, read from the loaded index. */
   findTokenAssetByImagePath(imagePath: string): TokenAsset | null {
     if (!this.metadata) return null;
-    return Object.values(this.metadata.assets).find(
-      (asset): asset is TokenAsset => asset.type === 'token' && asset.imagePath === imagePath,
-    ) ?? null;
+    const target = remapAtlasStoragePath(imagePath);
+    const asset = Object.values(this.metadata.assets).find(
+      (candidate): candidate is TokenAsset => candidate.type === 'token' && remapAtlasStoragePath(candidate.imagePath) === target,
+    );
+    if (!asset) return null;
+    const copy = structuredClone(asset);
+    remapAssetStoragePaths(copy, remapAtlasStoragePath);
+    return copy;
   }
 
   /** Get the collection ID that a given map file belongs to */
   getCollectionForMap(mapFilePath: string): string | null {
     if (!this.metadata) return null;
+    mapFilePath = remapAtlasStoragePath(mapFilePath);
     // Maps live under atlas-vtt/collections/{collectionId}/scenes/
     const match = mapFilePath.match(/collections\/([^/]+)\//);
     const candidate = match?.[1];
