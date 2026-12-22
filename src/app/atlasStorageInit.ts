@@ -1,8 +1,9 @@
 import { TFolder, type App } from 'obsidian';
-import { setAtlasStoragePath, ATLAS_VTT_DIR } from './services/assetPaths';
+import { addAtlasStoragePathAliases, setAtlasStoragePath, ATLAS_VTT_DIR } from './services/assetPaths';
 import { setLibraryStoragePath } from './services/library/libraryPaths';
 
 const STORAGE_PATH_KEY = 'atlas-vtt:storage-path';
+const STORAGE_PATH_HISTORY_KEY = 'atlas-vtt:storage-path-history';
 
 interface StorageState {
   existingInstallation: boolean;
@@ -13,6 +14,17 @@ interface StorageState {
 
 const states = new WeakMap<App, StorageState>();
 let app: App | null = null;
+
+function storagePathHistory(appInstance: App): string[] {
+  const stored: unknown = appInstance.loadLocalStorage?.(STORAGE_PATH_HISTORY_KEY);
+  return Array.isArray(stored) ? stored.filter((path): path is string => typeof path === 'string' && path.length > 0) : [];
+}
+
+function rememberStoragePath(appInstance: App, path: string): void {
+  const history = storagePathHistory(appInstance);
+  if (history.includes(path)) return;
+  appInstance.saveLocalStorage?.(STORAGE_PATH_HISTORY_KEY, [...history, path]);
+}
 
 function stateFor(appInstance: App): StorageState {
   let state = states.get(appInstance);
@@ -40,6 +52,9 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
   const selectedPath = rememberedFolder?.path ?? folders[0]?.path ?? rememberedPath ?? 'atlas-vtt';
 
   setAtlasStoragePath(selectedPath);
+  addAtlasStoragePathAliases([...storagePathHistory(appInstance), ...(rememberedPath ? [rememberedPath] : [])]
+    .filter((path) => path !== selectedPath && !appInstance.vault.getFolderByPath(path)));
+  rememberStoragePath(appInstance, selectedPath);
   setLibraryStoragePath();
   state.existingInstallation = rememberedPath !== null || folders.length > 0;
   state.missingStoragePrompted = false;
@@ -57,6 +72,9 @@ export async function initializeAtlasStorage(appInstance: App): Promise<void> {
 export function updateAtlasStoragePath(appInstance: App, path: string): void {
   const state = stateFor(appInstance);
   setAtlasStoragePath(path);
+  addAtlasStoragePathAliases(storagePathHistory(appInstance)
+    .filter((previous) => previous !== path && !appInstance.vault.getFolderByPath(previous)));
+  rememberStoragePath(appInstance, path);
   setLibraryStoragePath();
   state.existingInstallation = true;
   state.missingStoragePrompted = false;
