@@ -64,3 +64,17 @@ export function remapStoredAssetPaths(metadata: AssetMetadata, move: (path: stri
   for (const asset of Object.values(metadata.assets)) remapAssetStoragePaths(asset, move);
   for (const collection of Object.values(metadata.collections)) remapCollectionStoragePaths(collection, move);
 }
+
+/** Returns a detached asset whose vault paths follow the current storage root. */
+export function remappedAsset(asset: Asset, move: (path: string) => string): Asset {
+  const copy = structuredClone(asset);
+  remapAssetStoragePaths(copy, move);
+  return copy;
+}
+
+/** Returns a detached collection whose vault paths follow the current storage root. */
+export function remappedCollection(collection: CollectionMetadata, move: (path: string) => string): CollectionMetadata {
+  const copy = structuredClone(collection);
+  remapCollectionStoragePaths(copy, move);
+  return copy;
+}
