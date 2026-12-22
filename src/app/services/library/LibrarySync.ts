@@ -57,6 +57,10 @@ export class LibrarySync {
       files: Object.fromEntries(Object.entries(state.files).map(([path, stamp]) => [remapAtlasStoragePath(path), stamp])),
       derived: state.derived,
     };
+    // Existing stamps already describe the library files. Rebasing their paths is
+    // only a runtime adjustment; it must not, by itself, make the cache due a write.
+    // A real file change discovered by read() still triggers the normal save path.
+    this.filesWritten = Object.keys(state.files).length > 0;
     this.copySince.clear();
     this.memo = new LibraryFileMemo();
   }

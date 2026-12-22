@@ -22,6 +22,7 @@ export function remapAssetStoragePaths(asset: Asset, move: (path: string) => str
     case 'encounter':
     case 'player':
       for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) {
+        if (!token) continue;
         token.imagePath = move(token.imagePath);
         if (token.statblockPath) token.statblockPath = move(token.statblockPath);
       }
@@ -80,7 +81,12 @@ export function remappedAsset(asset: Asset, move: (path: string) => string): Ass
       break;
     case 'encounter':
     case 'player':
-      for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) paths.push(token.imagePath, token.statblockPath);
+      for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) {
+        if (token) paths.push(token.imagePath, token.statblockPath);
+      }
+      break;
+    case 'statblock':
+    case 'character':
       break;
   }
   if (!paths.some((path) => pathNeedsRemap(path, move))) return asset;
