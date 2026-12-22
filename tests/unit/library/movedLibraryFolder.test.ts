@@ -157,10 +157,12 @@ async function libraryOf({ assets, ...vault }: Device, storagePath = ROOT): Prom
     switch (asset.type) {
       case 'token':
         asset.imagePath = canonicalPath(asset.imagePath);
+        if (asset.thumbnailPath) asset.thumbnailPath = canonicalPath(asset.thumbnailPath);
         if (asset.statblockPath) asset.statblockPath = canonicalPath(asset.statblockPath);
         break;
       case 'map':
         asset.mapFilePath = canonicalPath(asset.mapFilePath);
+        if (asset.thumbnailPath) asset.thumbnailPath = canonicalPath(asset.thumbnailPath);
         break;
       case 'scene':
         if (asset.data?.mapPath) asset.data.mapPath = canonicalPath(asset.data.mapPath);
