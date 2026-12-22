@@ -304,6 +304,19 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
 
     expect(await libraryOf(device)).toEqual(before);
   });
+
+  it('follows successive moves without rewriting the library files', async () => {
+    const device = await library();
+    const before = await libraryOf(device);
+    const files = filesBelow(device, ROOT);
+
+    await moveInObsidian(device, ROOT, AWAY);
+    await moveInObsidian(device, AWAY, 'Campaign Data/atlas-vtt');
+
+    expect(await libraryOf(device, 'Campaign Data/atlas-vtt')).toEqual(before);
+    expect(filesBelow(device, 'Campaign Data/atlas-vtt')).toEqual(files);
+    expect(somethingAtRoot(device)).toBe(false);
+  });
 });
 
 describe('the Atlas folder moved while Obsidian is closed', () => {
