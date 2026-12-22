@@ -1,6 +1,7 @@
 import { App, TFile, normalizePath } from 'obsidian';
 import type { MapFile } from './services/MapPersistence';
-import { migrateMapFile, parseSceneFile, remapMapStoragePaths } from './services/MapPersistence';
+import { migrateMapFile, parseSceneFile } from './services/MapPersistence';
+import { remapMapStoragePaths } from './services/sceneStoragePaths';
 import { SceneFileError } from './services/sceneFileProblems';
 import { AssetValidationService, type MissingAsset } from './services/AssetValidationService';
 import type { MosaicCanvasSource } from './pixi/mosaicCanvas/mosaicCanvasTypes';

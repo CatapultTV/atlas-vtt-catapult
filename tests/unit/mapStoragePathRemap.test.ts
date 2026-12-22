@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { mapImageSourceFor } from '../../src/app/MapLoader';
-import { remapMapStoragePaths, type LegacyMapFile } from '../../src/app/services/MapPersistence';
+import { remapMapStoragePaths } from '../../src/app/services/sceneStoragePaths';
+import type { LegacyMapFile } from '../../src/app/services/MapPersistence';
 import { addAtlasStoragePathAliases, setAtlasStoragePath } from '../../src/app/services/assetPaths';
 
 describe('scene paths after moving Atlas storage', () => {
