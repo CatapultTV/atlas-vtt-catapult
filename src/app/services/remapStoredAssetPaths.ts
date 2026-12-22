@@ -78,3 +78,22 @@ export function remappedCollection(collection: CollectionMetadata, move: (path: 
   remapCollectionStoragePaths(copy, move);
   return copy;
 }
+
+/** Finds a token by the path it resolves to at the current storage root. */
+export function findTokenByImagePath(metadata: AssetMetadata, imagePath: string, move: (path: string) => string): Asset | null {
+  const target = move(imagePath);
+  const asset = Object.values(metadata.assets).find(
+    (candidate) => candidate.type === 'token' && move(candidate.imagePath) === target,
+  );
+  return asset ? remappedAsset(asset, move) : null;
+}
+
+/** Finds the collection owning a map path, accepting paths from before the folder moved. */
+export function collectionIdForMap(metadata: AssetMetadata, mapFilePath: string, move: (path: string) => string): string | null {
+  const match = move(mapFilePath).match(/collections\/([^/]+)\//);
+  const candidate = match?.[1];
+  if (!candidate) return null;
+  if (metadata.collections[candidate]) return candidate;
+  const normalized = candidate.toLowerCase();
+  return Object.keys(metadata.collections).find((id) => id.toLowerCase() === normalized) ?? null;
+}
