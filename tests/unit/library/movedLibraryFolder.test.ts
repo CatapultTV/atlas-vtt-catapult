@@ -148,9 +148,38 @@ interface Library {
 
 /** What the library holds: its files in the vault and what Atlas reads from them. */
 async function libraryOf({ assets, ...vault }: Device, storagePath = ROOT): Promise<Library> {
+  const canonicalPath = (path: string): string =>
+    storagePath !== ROOT && (path === storagePath || path.startsWith(`${storagePath}/`))
+      ? ROOT + path.slice(storagePath.length)
+      : path;
   const records = structuredClone(await assets.getAssets()).map((asset) => {
-    if (!asset.filePath || storagePath === ROOT || !asset.filePath.startsWith(`${storagePath}/`)) return asset;
-    return { ...asset, filePath: ROOT + asset.filePath.slice(storagePath.length) };
+    if (asset.filePath) asset.filePath = canonicalPath(asset.filePath);
+    switch (asset.type) {
+      case 'token':
+        asset.imagePath = canonicalPath(asset.imagePath);
+        if (asset.statblockPath) asset.statblockPath = canonicalPath(asset.statblockPath);
+        break;
+      case 'map':
+        asset.mapFilePath = canonicalPath(asset.mapFilePath);
+        break;
+      case 'scene':
+        if (asset.data?.mapPath) asset.data.mapPath = canonicalPath(asset.data.mapPath);
+        break;
+      case 'note':
+        asset.notePath = canonicalPath(asset.notePath);
+        break;
+      case 'encounter':
+      case 'player':
+        for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) {
+          token.imagePath = canonicalPath(token.imagePath);
+          if (token.statblockPath) token.statblockPath = canonicalPath(token.statblockPath);
+        }
+        break;
+      case 'statblock':
+      case 'character':
+        break;
+    }
+    return asset;
   });
   return {
     files: filesBelow(vault, storagePath, false),
