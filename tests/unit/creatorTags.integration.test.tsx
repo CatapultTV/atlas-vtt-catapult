@@ -108,7 +108,7 @@ it.each([
   const folder = new TFolder(folderPath);
   // The vault index uses the stored spelling, even on a case-insensitive disk.
   app.vault.getAbstractFileByPath.mockImplementation((path: string) => path === folderPath ? folder : null);
-  app.vault.getFolderByPath.mockImplementation((path: string) => path === folderPath ? folder : null);
+  app.vault.getFolderByPath.mockImplementation((path: string) => path === folderPath ? folder : path === 'atlas-vtt' ? new TFolder(path) : null);
   app.vault.createFolder.mockImplementation(async () => { throw new Error('Folder already exists.'); });
   const onSceneCreated = vi.fn();
   mount(<CreateSceneModal isOpen onClose={() => {}} onSceneCreated={onSceneCreated}
