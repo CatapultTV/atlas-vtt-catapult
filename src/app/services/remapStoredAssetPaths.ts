@@ -59,12 +59,6 @@ export function remapCollectionStoragePaths(collection: CollectionMetadata, move
   }
 }
 
-/** Rebase paths in a detached metadata copy, never in the records kept for saving. */
-export function remapStoredAssetPaths(metadata: AssetMetadata, move: (path: string) => string): void {
-  for (const asset of Object.values(metadata.assets)) remapAssetStoragePaths(asset, move);
-  for (const collection of Object.values(metadata.collections)) remapCollectionStoragePaths(collection, move);
-}
-
 const pathNeedsRemap = (path: string | undefined, move: (path: string) => string): boolean =>
   path !== undefined && move(path) !== path;
 
