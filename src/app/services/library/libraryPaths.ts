@@ -1,4 +1,4 @@
-import { ATLAS_VTT_DIR, COLLECTIONS_DIR, collectionFolderPath, collectionIdOfPath } from '../assetPaths';
+import { ATLAS_VTT_DIR, COLLECTIONS_DIR, collectionFolderPath, collectionIdOfPath, remapAtlasStoragePath } from '../assetPaths';
 import { recordFileIn, recordFilePath } from '../vault-sync/assetFiles';
 
 export { recordFileIn, recordFilePath };
@@ -31,6 +31,7 @@ export function setLibraryStoragePath(): void {
 
 /** The path inside the current collection root, or null for a path outside it. */
 function relativeLibraryPath(path: string): string | null {
+  path = remapAtlasStoragePath(path);
   const prefix = `${COLLECTIONS_DIR}/`;
   return path.startsWith(prefix) ? path.slice(prefix.length) : null;
 }
@@ -57,6 +58,7 @@ export function isRecordFileCandidate(path: string): boolean {
 
 /** Whether a path is a file only Atlas writes for the library itself. */
 export function isLibraryOwnFile(path: string): boolean {
+  path = remapAtlasStoragePath(path);
   const relative = relativeLibraryPath(path);
   if (!relative) return path === LIBRARY_FILE;
   const parts = relative.split('/');
@@ -66,6 +68,7 @@ export function isLibraryOwnFile(path: string): boolean {
 
 /** Whether a path is one of the files the library is read from. */
 export function isLibraryFile(path: string): boolean {
+  path = remapAtlasStoragePath(path);
   return path === LIBRARY_FILE || collectionOfCollectionFile(path) !== null || isRecordFileCandidate(path);
 }
 
