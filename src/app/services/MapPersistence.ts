@@ -180,7 +180,6 @@ export function remapMapStoragePaths(state: LegacyMapFile): void {
 
   for (const token of Object.values(state.objects?.tokens ?? {})) {
     if (token.imagePath) token.imagePath = remapAtlasStoragePath(token.imagePath);
-    if (token.statblockPath) token.statblockPath = remapAtlasStoragePath(token.statblockPath);
   }
 }
 

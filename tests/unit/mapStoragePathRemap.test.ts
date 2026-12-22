@@ -29,7 +29,6 @@ describe('scene paths after moving Atlas storage', () => {
             x: 0,
             y: 0,
             imagePath: 'atlas-vtt/assets/hero.png',
-            statblockPath: 'atlas-vtt/collections/monsters/hero.json',
           },
         },
       },
@@ -44,7 +43,6 @@ describe('scene paths after moving Atlas storage', () => {
     });
     expect(scene.objects?.tokens?.hero).toMatchObject({
       imagePath: 'Campaign/atlas-vtt/assets/hero.png',
-      statblockPath: 'Campaign/atlas-vtt/collections/monsters/hero.json',
     });
     expect(mapImageSourceFor(app, scene.background, 70)).toMatchObject({ kind: 'file' });
   });
