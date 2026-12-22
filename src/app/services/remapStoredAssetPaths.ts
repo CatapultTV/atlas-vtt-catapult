@@ -65,15 +65,48 @@ export function remapStoredAssetPaths(metadata: AssetMetadata, move: (path: stri
   for (const collection of Object.values(metadata.collections)) remapCollectionStoragePaths(collection, move);
 }
 
-/** Returns a detached asset whose vault paths follow the current storage root. */
+const pathNeedsRemap = (path: string | undefined, move: (path: string) => string): boolean =>
+  path !== undefined && move(path) !== path;
+
+/** Returns a detached asset only when one of its paths needs rebasing. */
 export function remappedAsset(asset: Asset, move: (path: string) => string): Asset {
+  const paths = [asset.filePath];
+  switch (asset.type) {
+    case 'token':
+      paths.push(asset.imagePath, asset.thumbnailPath, asset.statblockPath);
+      break;
+    case 'map':
+      paths.push(asset.mapFilePath, asset.thumbnailPath);
+      break;
+    case 'scene':
+      paths.push(asset.data?.mapPath);
+      break;
+    case 'note':
+      paths.push(asset.notePath);
+      break;
+    case 'encounter':
+    case 'player':
+      for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) paths.push(token.imagePath, token.statblockPath);
+      break;
+  }
+  if (!paths.some((path) => pathNeedsRemap(path, move))) return asset;
   const copy = structuredClone(asset);
   remapAssetStoragePaths(copy, move);
   return copy;
 }
 
-/** Returns a detached collection whose vault paths follow the current storage root. */
+/** Returns a detached collection only when one of its paths needs rebasing. */
 export function remappedCollection(collection: CollectionMetadata, move: (path: string) => string): CollectionMetadata {
+  const settings = collection.settings;
+  const paths = [
+    collection.coverPath,
+    settings?.enemyImagePath,
+    ...Object.values(settings?.statblockRoleFolders ?? {}),
+    ...(settings?.lootBases ?? []),
+    ...(settings?.randomTables ?? []).flatMap((table) => [table.path, table.saveFolder]),
+    ...(settings?.party ?? []).map((member) => member.imagePath),
+  ];
+  if (!paths.some((path) => pathNeedsRemap(path, move))) return collection;
   const copy = structuredClone(collection);
   remapCollectionStoragePaths(copy, move);
   return copy;
