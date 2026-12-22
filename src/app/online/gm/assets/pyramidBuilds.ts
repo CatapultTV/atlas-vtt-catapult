@@ -16,6 +16,8 @@ export interface BuiltPyramid {
  * starts the count again.
  */
 export const MAX_BUILD_TRIES = 8;
+/** Gives the presented and watched floor maps time to register before a background floor takes the tile worker. */
+export const REST_BUILD_GRACE_MS = 200;
 
 const STANDING_ORDER: readonly MapStanding[] = ['presented', 'watched', 'rest', 'book', 'staged'];
 /** Whether a build stored tiles since the last one ended; notes how many the cache holds now. */
@@ -33,6 +35,8 @@ interface Wish {
   retryAt: number;
   /** The tiles stored when its last build ended. */
   stored: number;
+  /** A newly staged background floor waits once for scene floor maps to register. */
+  restDeferred: boolean;
   readonly order: number;
 }
 
@@ -54,7 +58,7 @@ export class PyramidBuilds {
   constructor(private readonly ports: { build(path: string): Promise<BuiltPyramid | null>; readonly timers: Timers }) {}
 
   want(pyramid: LivePyramid): void {
-    if (!this.wishes.has(pyramid)) this.wishes.set(pyramid, { tries: 0, retryAt: 0, stored: 0, order: (this.count += 1) });
+    if (!this.wishes.has(pyramid)) this.wishes.set(pyramid, { tries: 0, retryAt: 0, stored: 0, restDeferred: false, order: (this.count += 1) });
     this.pump();
   }
 
@@ -69,9 +73,15 @@ export class PyramidBuilds {
     const now = this.ports.timers.now();
     const due = [...this.wishes].filter(([pyramid, wish]) => !this.running.has(pyramid) && wish.retryAt <= now)
       .sort(([a, wishA], [b, wishB]) => STANDING_ORDER.indexOf(a.standing) - STANDING_ORDER.indexOf(b.standing) || wishA.order - wishB.order);
-    for (const [pyramid] of due) {
+    for (const [pyramid, wish] of due) {
+      const lookedPending = [...this.wishes.keys()].some((candidate) => looked(candidate.standing) && !this.running.has(candidate));
+      if (pyramid.standing === 'rest' && !lookedPending && this.running.size === 0 && !wish.restDeferred) {
+        wish.restDeferred = true;
+        wish.retryAt = now + REST_BUILD_GRACE_MS;
+        continue;
+      }
       const lookedRunning = [...this.running].some((running) => looked(running.standing));
-      if (!lookedRunning && (looked(pyramid.standing) || this.running.size === 0)) void this.run(pyramid);
+      if (!lookedPending && !lookedRunning && (looked(pyramid.standing) || this.running.size === 0)) void this.run(pyramid);
     }
     this.schedule();
   }
