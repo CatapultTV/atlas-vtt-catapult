@@ -471,22 +471,24 @@ export class AssetService {
     }
     for (const collection of Object.values(this.metadata.collections)) {
       if (collection.coverPath) collection.coverPath = move(collection.coverPath);
-      if (collection.settings.enemyImagePath) collection.settings.enemyImagePath = move(collection.settings.enemyImagePath);
-      if (collection.settings.statblockRoleFolders) {
-        collection.settings.statblockRoleFolders = Object.fromEntries(
-          Object.entries(collection.settings.statblockRoleFolders).map(([role, path]) => [role, move(path)]),
+      const settings = collection.settings;
+      if (!settings) continue;
+      if (settings.enemyImagePath) settings.enemyImagePath = move(settings.enemyImagePath);
+      if (settings.statblockRoleFolders) {
+        settings.statblockRoleFolders = Object.fromEntries(
+          Object.entries(settings.statblockRoleFolders).map(([role, path]) => [role, move(path)]),
         );
       }
-      if (collection.settings.lootBases) collection.settings.lootBases = collection.settings.lootBases.map(move);
-      if (collection.settings.randomTables) {
-        collection.settings.randomTables = collection.settings.randomTables.map((table) => ({
+      if (settings.lootBases) settings.lootBases = settings.lootBases.map(move);
+      if (settings.randomTables) {
+        settings.randomTables = settings.randomTables.map((table) => ({
           ...table,
           path: move(table.path),
           ...(table.saveFolder && { saveFolder: move(table.saveFolder) }),
         }));
       }
-      if (collection.settings.party) {
-        collection.settings.party = collection.settings.party.map((member) => ({
+      if (settings.party) {
+        settings.party = settings.party.map((member) => ({
           ...member,
           ...(member.imagePath && { imagePath: move(member.imagePath) }),
         }));
