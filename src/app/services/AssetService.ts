@@ -853,7 +853,8 @@ export class AssetService {
     await this.ensureLoaded();
     const uid = this.metadata!.collections[collectionId]?.uid;
     await this.matchFolderNames(collectionId);
-    return Object.values(this.metadata!.collections).find((collection) => collection.uid === uid) ?? null;
+    const collection = Object.values(this.metadata!.collections).find((candidate) => candidate.uid === uid);
+    return collection ? remappedCollection(collection, remapAtlasStoragePath) : null;
   }
 
   /**
@@ -1188,9 +1189,7 @@ export class AssetService {
     await this.ensureLoaded();
     const collection = Object.values(this.metadata!.collections).find((candidate) => candidate.uid === uid);
     if (!collection) return null;
-    const copy = structuredClone(collection);
-    remapCollectionStoragePaths(copy, remapAtlasStoragePath);
-    return copy;
+    return remappedCollection(collection, remapAtlasStoragePath);
   }
 
   /** Whether the starter tokens were added to this vault, on any device. */
@@ -1403,7 +1402,8 @@ export class AssetService {
   /** Every library token, read from the index in memory; none before it was loaded. For menus that open at once. */
   loadedTokenAssets(): TokenAsset[] {
     const assets = this.metadata ? Object.values(this.metadata.assets) : [];
-    return assets.filter((asset): asset is TokenAsset => asset.type === 'token');
+    return assets.filter((asset): asset is TokenAsset => asset.type === 'token')
+      .map((asset) => remappedAsset(asset, remapAtlasStoragePath) as TokenAsset);
   }
 
   /**
