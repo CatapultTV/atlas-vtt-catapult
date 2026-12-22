@@ -444,10 +444,12 @@ export class AssetService {
       switch (asset.type) {
         case 'token':
           asset.imagePath = move(asset.imagePath);
+          if (asset.thumbnailPath) asset.thumbnailPath = move(asset.thumbnailPath);
           if (asset.statblockPath) asset.statblockPath = move(asset.statblockPath);
           break;
         case 'map':
           asset.mapFilePath = move(asset.mapFilePath);
+          if (asset.thumbnailPath) asset.thumbnailPath = move(asset.thumbnailPath);
           break;
         case 'scene':
           if (asset.data?.mapPath) asset.data.mapPath = move(asset.data.mapPath);
@@ -470,6 +472,11 @@ export class AssetService {
     for (const collection of Object.values(this.metadata.collections)) {
       if (collection.coverPath) collection.coverPath = move(collection.coverPath);
       if (collection.settings.enemyImagePath) collection.settings.enemyImagePath = move(collection.settings.enemyImagePath);
+      if (collection.settings.statblockRoleFolders) {
+        collection.settings.statblockRoleFolders = Object.fromEntries(
+          Object.entries(collection.settings.statblockRoleFolders).map(([role, path]) => [role, move(path)]),
+        );
+      }
       if (collection.settings.lootBases) collection.settings.lootBases = collection.settings.lootBases.map(move);
       if (collection.settings.randomTables) {
         collection.settings.randomTables = collection.settings.randomTables.map((table) => ({
