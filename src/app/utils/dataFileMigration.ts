@@ -181,6 +181,7 @@ export function mapThumbnailPath(mapPath: string): string {
  * We'll gradually move files to centralized location, starting with settings
  */
 export function getDataFilePath(originalPath: string): string {
+    originalPath = remapAtlasStoragePath(originalPath);
     const root = ATLAS_VTT_DIR;
     const prefix = `${root}/`;
     if (!originalPath.startsWith(prefix)) return originalPath;
