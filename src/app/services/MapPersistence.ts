@@ -34,6 +34,7 @@ import { LEVELS_FILE_VERSION, readSceneLevels, sceneFileVersion } from '../level
 import type { FogOperation } from '../types/fogTypes';
 import type { SavedPlayerFrame } from '../stores/playerFramesSlice';
 import { isRecord } from '../utils/guards';
+import { remapAtlasStoragePath } from './assetPaths';
 
 // Placeholder types until properly defined elsewhere
 export type FogPatch = FogOperation;
@@ -166,6 +167,24 @@ export function isPersistedMapEnvelope(value: unknown): value is PersistedMapEnv
 export type LoadableMapEnvelope = PersistedMapEnvelope & { state: NonNullable<PersistedMapEnvelope['state']> };
 
 /**
+ * Rebase the vault paths held inside a scene after its Atlas storage folder moves.
+ * These paths live in scene files, separately from the asset-library metadata.
+ */
+export function remapMapStoragePaths(state: LegacyMapFile): void {
+  if (state.background) state.background = remapAtlasStoragePath(state.background);
+
+  for (const level of state.levels ?? []) {
+    if (level.background) level.background = remapAtlasStoragePath(level.background);
+    if (level.foreground) level.foreground = remapAtlasStoragePath(level.foreground);
+  }
+
+  for (const token of Object.values(state.objects?.tokens ?? {})) {
+    if (token.imagePath) token.imagePath = remapAtlasStoragePath(token.imagePath);
+    if (token.statblockPath) token.statblockPath = remapAtlasStoragePath(token.statblockPath);
+  }
+}
+
+/**
  * Reads the content of a scene file, or throws a `SceneFileError`. A file that exists
  * must never load as an empty map: saving that map would replace everything it holds.
  * A newer Atlas' file is refused too, since this one would drop what it does not know.
@@ -261,6 +280,7 @@ export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded
       // Every kind the store holds as a record: walls and lights came with v4, and files written
       // for a new scene or by an import leave out the kinds they hold nothing of
       const state = parsed.state;
+      if (state) remapMapStoragePaths(state);
       if (state?.objects) fillObjectKinds(state.objects);
       // Rooms as 0.14.0 saved them are walls now
       if (state?.objects) roomsIntoWalls(state.objects);

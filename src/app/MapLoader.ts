@@ -1,6 +1,6 @@
 import { App, TFile, normalizePath } from 'obsidian';
 import type { MapFile } from './services/MapPersistence';
-import { migrateMapFile, parseSceneFile } from './services/MapPersistence';
+import { migrateMapFile, parseSceneFile, remapMapStoragePaths } from './services/MapPersistence';
 import { SceneFileError } from './services/sceneFileProblems';
 import { AssetValidationService, type MissingAsset } from './services/AssetValidationService';
 import type { MosaicCanvasSource } from './pixi/mosaicCanvas/mosaicCanvasTypes';
@@ -60,6 +60,7 @@ export class MapLoader {
     // The same check the store's storage makes, so a file never shows as a map that then loads empty.
     // Apply migration to convert app:// URLs to relative paths
     const mapData = migrateMapFile(parseSceneFile(raw).state);
+    remapMapStoragePaths(mapData);
 
     const validationResult = await assetValidationService.validateMapAssets(mapData);
     if (!validationResult.valid) {
