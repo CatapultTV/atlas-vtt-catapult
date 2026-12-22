@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { mapImageSourceFor } from '../../src/app/MapLoader';
 import { remapMapStoragePaths } from '../../src/app/services/sceneStoragePaths';
-import type { LegacyMapFile } from '../../src/app/services/MapPersistence';
+import { createAtlasStorage, type LegacyMapFile } from '../../src/app/services/MapPersistence';
 import { addAtlasStoragePathAliases, setAtlasStoragePath } from '../../src/app/services/assetPaths';
 
 describe('scene paths after moving Atlas storage', () => {
@@ -47,4 +47,42 @@ describe('scene paths after moving Atlas storage', () => {
     });
     expect(mapImageSourceFor(app, scene.background, 70)).toMatchObject({ kind: 'file' });
   });
+  it('rebases paths when a closed scene is restored through persisted storage', async () => {
+    setAtlasStoragePath('Campaign/atlas-vtt');
+    addAtlasStoragePathAliases(['atlas-vtt']);
+
+    const mapPath = 'Campaign/atlas-vtt/scenes/world.atlasmap';
+    const savedState = {
+      version: 4,
+      mapPath: 'atlas-vtt/scenes/world.atlasmap',
+      background: 'atlas-vtt/assets/world.png',
+      grid: null,
+      camera: { x: 0, y: 0, scale: 1 },
+      objects: {
+        tokens: {},
+        fog: {},
+        pins: {},
+        texts: {},
+        drawings: {},
+        walls: {},
+        lights: {},
+      },
+    } satisfies LegacyMapFile & { mapPath: string };
+
+    const { app } = createInMemoryApp({
+      files: {
+        [mapPath]: JSON.stringify({ version: 4, state: savedState }),
+        'Campaign/atlas-vtt/assets/world.png': 'image',
+      },
+    });
+    const storage = createAtlasStorage<
+      { mapPath: string | null; mapLoaded?: boolean },
+      LegacyMapFile & { mapPath?: string | null }
+    >(app, { getState: () => ({ mapPath, mapLoaded: true }) });
+
+    const restored = await storage.getItem('state');
+
+    expect(restored?.state.background).toBe('Campaign/atlas-vtt/assets/world.png');
+  });
+
 });
