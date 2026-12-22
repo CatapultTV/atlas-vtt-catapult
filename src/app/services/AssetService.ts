@@ -38,6 +38,7 @@ import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 import { ensureAtlasStorageRoot } from '../atlasStorageInit';
+import { remapStoredAssetPaths } from './remapStoredAssetPaths';
 
 export interface BaseAsset {
   id: string;
@@ -424,7 +425,7 @@ export class AssetService {
     const stored = await this.readStoredMetadata();
     if (stored.kind === 'current') this.metadata = this.withoutBookkeeping(stored.metadata);
     if (stored.kind === 'legacy') await this.migrateFromOldFormat(stored.metadata);
-    this.remapStoredAssetPaths();
+    if (this.metadata) remapStoredAssetPaths(this.metadata, remapAtlasStoragePath);
     await this.automatically(async () => {
       if (stored.kind === 'missing') this.metadata = await this.createDefaultMetadata();
       if (stored.kind === 'unreadable') await this.startOverFromUnreadableMetadata(stored);
@@ -435,66 +436,6 @@ export class AssetService {
     });
   }
 
-  /** Rebase paths held in memory without rewriting the user's files just because their parent folder moved. */
-  private remapStoredAssetPaths(): void {
-    if (!this.metadata) return;
-    const move = remapAtlasStoragePath;
-    for (const asset of Object.values(this.metadata.assets)) {
-      if (asset.filePath) asset.filePath = move(asset.filePath);
-      switch (asset.type) {
-        case 'token':
-          asset.imagePath = move(asset.imagePath);
-          if (asset.thumbnailPath) asset.thumbnailPath = move(asset.thumbnailPath);
-          if (asset.statblockPath) asset.statblockPath = move(asset.statblockPath);
-          break;
-        case 'map':
-          asset.mapFilePath = move(asset.mapFilePath);
-          if (asset.thumbnailPath) asset.thumbnailPath = move(asset.thumbnailPath);
-          break;
-        case 'scene':
-          if (asset.data?.mapPath) asset.data.mapPath = move(asset.data.mapPath);
-          break;
-        case 'note':
-          asset.notePath = move(asset.notePath);
-          break;
-        case 'encounter':
-        case 'player':
-          for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) {
-            token.imagePath = move(token.imagePath);
-            if (token.statblockPath) token.statblockPath = move(token.statblockPath);
-          }
-          break;
-        case 'statblock':
-        case 'character':
-          break;
-      }
-    }
-    for (const collection of Object.values(this.metadata.collections)) {
-      if (collection.coverPath) collection.coverPath = move(collection.coverPath);
-      const settings = collection.settings;
-      if (!settings) continue;
-      if (settings.enemyImagePath) settings.enemyImagePath = move(settings.enemyImagePath);
-      if (settings.statblockRoleFolders) {
-        settings.statblockRoleFolders = Object.fromEntries(
-          Object.entries(settings.statblockRoleFolders).map(([role, path]) => [role, move(path)]),
-        );
-      }
-      if (settings.lootBases) settings.lootBases = settings.lootBases.map(move);
-      if (settings.randomTables) {
-        settings.randomTables = settings.randomTables.map((table) => ({
-          ...table,
-          path: move(table.path),
-          ...(table.saveFolder && { saveFolder: move(table.saveFolder) }),
-        }));
-      }
-      if (settings.party) {
-        settings.party = settings.party.map((member) => ({
-          ...member,
-          ...(member.imagePath && { imagePath: move(member.imagePath) }),
-        }));
-      }
-    }
-  }
 
   /** Called after Obsidian reports a move of the storage root. Does not write the moved files. */
   followStorageFolderMove(): void {
