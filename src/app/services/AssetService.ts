@@ -424,6 +424,7 @@ export class AssetService {
     const stored = await this.readStoredMetadata();
     if (stored.kind === 'current') this.metadata = this.withoutBookkeeping(stored.metadata);
     if (stored.kind === 'legacy') await this.migrateFromOldFormat(stored.metadata);
+    this.remapStoredAssetPaths();
     await this.automatically(async () => {
       if (stored.kind === 'missing') this.metadata = await this.createDefaultMetadata();
       if (stored.kind === 'unreadable') await this.startOverFromUnreadableMetadata(stored);
@@ -432,6 +433,65 @@ export class AssetService {
       await this.migrateCollectionFields();
       return stored.kind !== 'current';
     });
+  }
+
+  /** Rebase paths held in memory without rewriting the user's files just because their parent folder moved. */
+  private remapStoredAssetPaths(): void {
+    if (!this.metadata) return;
+    const move = remapAtlasStoragePath;
+    for (const asset of Object.values(this.metadata.assets)) {
+      if (asset.filePath) asset.filePath = move(asset.filePath);
+      switch (asset.type) {
+        case 'token':
+          asset.imagePath = move(asset.imagePath);
+          if (asset.statblockPath) asset.statblockPath = move(asset.statblockPath);
+          break;
+        case 'map':
+          asset.mapFilePath = move(asset.mapFilePath);
+          break;
+        case 'scene':
+          if (asset.data?.mapPath) asset.data.mapPath = move(asset.data.mapPath);
+          break;
+        case 'note':
+          asset.notePath = move(asset.notePath);
+          break;
+        case 'encounter':
+        case 'player':
+          for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) {
+            token.imagePath = move(token.imagePath);
+            if (token.statblockPath) token.statblockPath = move(token.statblockPath);
+          }
+          break;
+        case 'statblock':
+        case 'character':
+          break;
+      }
+    }
+    for (const collection of Object.values(this.metadata.collections)) {
+      if (collection.coverPath) collection.coverPath = move(collection.coverPath);
+      if (collection.settings.enemyImagePath) collection.settings.enemyImagePath = move(collection.settings.enemyImagePath);
+      if (collection.settings.lootBases) collection.settings.lootBases = collection.settings.lootBases.map(move);
+      if (collection.settings.randomTables) {
+        collection.settings.randomTables = collection.settings.randomTables.map((table) => ({
+          ...table,
+          path: move(table.path),
+          ...(table.saveFolder && { saveFolder: move(table.saveFolder) }),
+        }));
+      }
+      if (collection.settings.party) {
+        collection.settings.party = collection.settings.party.map((member) => ({
+          ...member,
+          ...(member.imagePath && { imagePath: move(member.imagePath) }),
+        }));
+      }
+    }
+  }
+
+  /** Called after Obsidian reports a move of the storage root. Does not write the moved files. */
+  followStorageFolderMove(): void {
+    this.library.restore(this.library.bookkeeping);
+    this.remapStoredAssetPaths();
+    this.libraryAway = false;
   }
 
   /** The cached index without the library bookkeeping stored beside it, which the library sync takes. */
