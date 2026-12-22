@@ -26,6 +26,7 @@ import { sceneInitiativeFromFile, sceneInitiativeToFile } from '../initiative/in
 import { pausedTimers } from '../utils/timerWidget';
 import { preserveDamagedSceneFile, SceneFileError } from './sceneFileProblems';
 import { SceneFileWriter } from './sceneFileWriter';
+import { remapMapStoragePaths } from './sceneStoragePaths';
 import { asKeptWalls, keepSceneWalls } from './keptSceneWalls';
 import type { LevelLink, LevelSurface, SceneLevel } from '../types/sceneLevelTypes';
 import type { SceneSound } from '../sound/soundTypes';
@@ -262,6 +263,7 @@ export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded
       // Every kind the store holds as a record: walls and lights came with v4, and files written
       // for a new scene or by an import leave out the kinds they hold nothing of
       const state = parsed.state;
+      if (state) remapMapStoragePaths(state);
       if (state?.objects) fillObjectKinds(state.objects);
       // Rooms as 0.14.0 saved them are walls now
       if (state?.objects) roomsIntoWalls(state.objects);
