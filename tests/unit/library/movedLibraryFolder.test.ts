@@ -9,10 +9,26 @@ import { SceneFileWriter } from '../../../src/app/services/sceneFileWriter';
 import { showNotice } from '../../../src/app/ui/notice';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 
-// The check runs at once instead of after the vault went quiet.
+// Coalesce the root and descendant rename events into one vault check.
 vi.mock('obsidian', async (importOriginal) => ({
   ...await importOriginal<typeof import('obsidian')>(),
-  debounce: (callback: () => void) => Object.assign(() => callback(), { cancel: (): void => {} }),
+  debounce: (callback: () => void) => {
+    let pending = false;
+    let generation = 0;
+    const schedule = (): void => {
+      if (pending) return;
+      pending = true;
+      const current = ++generation;
+      queueMicrotask(() => {
+        if (current !== generation) return;
+        pending = false;
+        callback();
+      });
+    };
+    return Object.assign(schedule, {
+      cancel: (): void => { pending = false; generation += 1; },
+    });
+  },
 }));
 vi.mock('../../../src/app/plugin/atlasLeaves', () => ({ closeMapTab: vi.fn(), getLoadedAtlasView: vi.fn(() => null) }));
 vi.mock('../../../src/app/ui/notice', () => ({ showNotice: vi.fn() }));
