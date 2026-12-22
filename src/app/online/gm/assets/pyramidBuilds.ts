@@ -74,14 +74,18 @@ export class PyramidBuilds {
     const due = [...this.wishes].filter(([pyramid, wish]) => !this.running.has(pyramid) && wish.retryAt <= now)
       .sort(([a, wishA], [b, wishB]) => STANDING_ORDER.indexOf(a.standing) - STANDING_ORDER.indexOf(b.standing) || wishA.order - wishB.order);
     for (const [pyramid, wish] of due) {
+      const lookedRunning = [...this.running].some((running) => looked(running.standing));
+      if (looked(pyramid.standing)) {
+        if (!lookedRunning) void this.run(pyramid);
+        continue;
+      }
       const lookedPending = [...this.wishes.keys()].some((candidate) => looked(candidate.standing) && !this.running.has(candidate));
       if (pyramid.standing === 'rest' && !lookedPending && this.running.size === 0 && !wish.restDeferred) {
         wish.restDeferred = true;
         wish.retryAt = now + REST_BUILD_GRACE_MS;
         continue;
       }
-      const lookedRunning = [...this.running].some((running) => looked(running.standing));
-      if (!lookedPending && !lookedRunning && (looked(pyramid.standing) || this.running.size === 0)) void this.run(pyramid);
+      if (!lookedPending && !lookedRunning && this.running.size === 0) void this.run(pyramid);
     }
     this.schedule();
   }
