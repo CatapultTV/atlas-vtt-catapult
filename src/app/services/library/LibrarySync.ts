@@ -8,6 +8,7 @@ import { LibraryWriter, type SaveKind } from './libraryWriter';
 import { LIBRARY_FILE_FORMAT } from './collectionFile';
 import { assetKey, collectionIdentity, COPY_SETTLE_MS, copyKey, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
+import { remapAtlasStoragePath } from '../assetPaths';
 import { collectionFilePath, LEGACY_INDEX_FILE, recordFilePath } from './libraryPaths';
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { RECORD_FORMAT, serializeRecord } from './recordFile';
@@ -50,7 +51,13 @@ export class LibrarySync {
 
   /** Takes the bookkeeping stored with a loaded index. */
   restore(state: LibraryState): void {
-    this.state = state;
+    // The bookkeeping travels with the folder, but its keys are vault paths.
+    // Rebase them before comparing the moved files with their last-known stamps.
+    this.state = {
+      files: Object.fromEntries(Object.entries(state.files).map(([path, stamp]) => [remapAtlasStoragePath(path), stamp])),
+      derived: state.derived,
+    };
+    this.copySince.clear();
     this.memo = new LibraryFileMemo();
   }
 
