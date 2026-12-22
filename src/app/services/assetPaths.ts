@@ -25,7 +25,7 @@ export function setAtlasStoragePath(path: string): void {
 /** Adds earlier storage locations that may still appear in cached library paths. */
 export function addAtlasStoragePathAliases(paths: readonly string[]): void {
   for (const path of paths) {
-    const normalized = path.replace(/^\\/+|\\/+$/g, '');
+    const normalized = path.replace(/^\/+|\/+$/g, '');
     if (normalized && normalized !== ATLAS_VTT_DIR) previousStorageRoots.add(normalized);
   }
 }
