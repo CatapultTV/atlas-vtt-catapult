@@ -1,5 +1,4 @@
 import { mergeTranslations } from '../../mergeTranslations';
-import { storage } from './storage';
 import { draw } from './draw';
 import { measure } from './measure';
 import type { Translation } from '../../types';
@@ -134,7 +133,6 @@ import { uvttFloors } from './uvttFloors';
 import { videoMap } from './videoMap';
 
 export const it: Translation = mergeTranslations(
-  storage,
   {
     'index.unreadable': 'Atlas VTT non ha potuto leggere il suo indice delle risorse ({path}) e lo ha lasciato invariato. Riavvia Obsidian per riprovare.',
     'index.rebuilding': 'Atlas VTT non ha potuto leggere il suo indice delle risorse e lo sta ricostruendo dai file delle tue collezioni. Il file illeggibile è stato conservato come {path}.',

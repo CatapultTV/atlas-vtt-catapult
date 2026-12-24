@@ -1,5 +1,4 @@
 import { mergeTranslations } from '../../mergeTranslations';
-import { storage } from './storage';
 import type { Translation } from '../../types';
 import { account } from './account';
 import { align } from './align';
@@ -134,7 +133,6 @@ import { wall } from './wall';
 import { widgets } from './widgets';
 
 export const fr: Translation = mergeTranslations(
-  storage,
   {
     'index.unreadable': 'Atlas VTT n\'a pas pu lire son index de ressources ({path}) et l\'a laissé intact. Redémarrez Obsidian pour réessayer.',
     'index.rebuilding': 'Atlas VTT n\'a pas pu lire son index de ressources et le reconstruit à partir des fichiers de vos collections. Le fichier illisible a été conservé sous {path}.',

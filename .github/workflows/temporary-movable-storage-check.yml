@@ -42,7 +42,6 @@ jobs:
           mkdir -p obsidian-test-build
           cp dist/main.js obsidian-test-build/main.js
           cp dist/styles.css obsidian-test-build/styles.css
-          cp dist/styles.css obsidian-test-build/style.css
           cp manifest.json obsidian-test-build/manifest.json
 
       - name: Upload Obsidian test build
