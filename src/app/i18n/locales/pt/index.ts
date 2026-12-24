@@ -102,6 +102,7 @@ import { search } from './search';
 import { selection } from './selection';
 import { senses } from './senses';
 import { settings } from './settings';
+import { storage } from './storage';
 import { siteFrame } from './siteFrame';
 import { snapshots } from './snapshots';
 import { sort } from './sort';
@@ -240,6 +241,7 @@ export const pt: Translation = mergeTranslations(
   selection,
   senses,
   settings,
+  storage,
   siteFrame,
   snapshots,
   sort,

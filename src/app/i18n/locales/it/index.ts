@@ -84,6 +84,7 @@ import { sceneLight } from './sceneLight';
 import { search } from './search';
 import { senses } from './senses';
 import { settings } from './settings';
+import { storage } from './storage';
 import { snapshots } from './snapshots';
 import { sort } from './sort';
 import { statblock } from './statblock';
@@ -222,6 +223,7 @@ export const it: Translation = mergeTranslations(
   search,
   senses,
   settings,
+  storage,
   snapshots,
   sort,
   statblock,
