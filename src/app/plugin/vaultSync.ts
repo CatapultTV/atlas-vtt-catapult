@@ -14,6 +14,7 @@ import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
 import { REFRESH_ASSETS } from '../services/assetEvents';
 import { updateAtlasStoragePath } from '../atlasStorageInit';
+import { setAtlasStorageMoveInProgress } from '../services/assetPaths';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -94,6 +95,7 @@ export function registerVaultSync(plugin: Plugin): void {
       await check();
     })().finally(() => {
       if (storageMove) {
+        setAtlasStorageMoveInProgress(false);
         getLoadedAtlasView(app)?.handleFolderRenamed(storageMove.from, storageMove.to, true);
         app.workspace.trigger(REFRESH_ASSETS);
       }
@@ -101,6 +103,7 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(checking, 'Checking Atlas files against the vault');
   }, SETTLE_MS, true);
   plugin.register(() => scheduleCheck.cancel());
+  plugin.register(() => setAtlasStorageMoveInProgress(false));
   plugin.register(() => assets.cancelScheduledChecks());
 
   /**
@@ -138,6 +141,7 @@ export function registerVaultSync(plugin: Plugin): void {
       if (libraryFolder.isLeaving(oldPath, file.path)) {
         // The root rename is the authoritative new path; update it before any window or service reloads.
         if (oldPath === ATLAS_VTT_DIR && file instanceof TFolder) {
+          setAtlasStorageMoveInProgress(true);
           updateAtlasStoragePath(app, file.path);
           assets.followStorageFolderMove();
           pendingStorageMove = { from: oldPath, to: file.path };
@@ -148,6 +152,7 @@ export function registerVaultSync(plugin: Plugin): void {
         }
       } else if (file instanceof TFolder && file.name === 'atlas-vtt' && oldPath !== ATLAS_VTT_DIR && !app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
         const previousPath = ATLAS_VTT_DIR;
+        setAtlasStorageMoveInProgress(true);
         updateAtlasStoragePath(app, file.path);
         libraryFolder.reset(file.path);
         pendingStorageMove = { from: previousPath, to: file.path };
@@ -200,6 +205,7 @@ export function registerVaultSync(plugin: Plugin): void {
       app.vault.on('create', (file) => {
         if (file instanceof TFolder && file.name === 'atlas-vtt' && (file.path === ATLAS_VTT_DIR || !app.vault.getFolderByPath(ATLAS_VTT_DIR))) {
           const oldPath = ATLAS_VTT_DIR;
+          setAtlasStorageMoveInProgress(true);
           updateAtlasStoragePath(app, file.path);
           libraryFolder.reset(file.path);
           assets.followStorageFolderMove();

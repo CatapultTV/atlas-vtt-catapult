@@ -7,6 +7,17 @@ export let THUMBNAIL_DIR = `${GLOBAL_ASSETS_DIR}/thumbnails`;
 export let COLLECTION_DATA_DIR = `${ATLAS_VTT_DIR}/.atlas-data`;
 
 let COLLECTIONS_PREFIX = `${COLLECTIONS_DIR}/`;
+let atlasStorageMoveInProgress = false;
+
+/** Whether a storage-folder rename is still settling in Obsidian's vault index. */
+export function setAtlasStorageMoveInProgress(moving: boolean): void {
+  atlasStorageMoveInProgress = moving;
+}
+
+/** Whether live map-background updates should wait for the settled folder reload. */
+export function isAtlasStorageMoveInProgress(): boolean {
+  return atlasStorageMoveInProgress;
+}
 const previousStorageRoots = new Set<string>();
 
 /** Changes the vault location without changing the folder's contents. */
