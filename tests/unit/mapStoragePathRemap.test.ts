@@ -47,6 +47,20 @@ describe('scene paths after moving Atlas storage', () => {
     });
     expect(mapImageSourceFor(app, scene.background, 70)).toMatchObject({ kind: 'file' });
   });
+
+  it('resolves a stale in-memory background path after the storage folder moves', () => {
+    setAtlasStoragePath('Campaign/atlas-vtt');
+    addAtlasStoragePathAliases(['atlas-vtt']);
+    const { app } = createInMemoryApp({
+      files: { 'Campaign/atlas-vtt/assets/world.png': 'image' },
+    });
+
+    const source = mapImageSourceFor(app, 'atlas-vtt/assets/world.png', 70);
+
+    expect(source.kind).toBe('file');
+    expect(source.kind === 'file' && source.file.path).toBe('Campaign/atlas-vtt/assets/world.png');
+  });
+
   it('rebases paths when a closed scene is restored through persisted storage', async () => {
     setAtlasStoragePath('Campaign/atlas-vtt');
     addAtlasStoragePathAliases(['atlas-vtt']);
@@ -84,5 +98,4 @@ describe('scene paths after moving Atlas storage', () => {
 
     expect(restored?.state.background).toBe('Campaign/atlas-vtt/assets/world.png');
   });
-
 });
