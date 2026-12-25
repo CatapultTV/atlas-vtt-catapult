@@ -2,16 +2,33 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder, type Plugin } from 'obsidian';
 import { AssetService, type Asset, type CollectionMetadata } from '../../../src/app/services/AssetService';
+import { resolveAtlasStoragePath } from '../../../src/app/atlasStorageInit';
 import { registerVaultSync } from '../../../src/app/plugin/vaultSync';
 import { closeMapTab } from '../../../src/app/plugin/atlasLeaves';
 import { SceneFileWriter } from '../../../src/app/services/sceneFileWriter';
 import { showNotice } from '../../../src/app/ui/notice';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 
-// The check runs at once instead of after the vault went quiet.
+// Coalesce the root and descendant rename events into one vault check.
 vi.mock('obsidian', async (importOriginal) => ({
   ...await importOriginal<typeof import('obsidian')>(),
-  debounce: (callback: () => void) => Object.assign(() => callback(), { cancel: (): void => {} }),
+  debounce: (callback: () => void) => {
+    let pending = false;
+    let generation = 0;
+    const schedule = (): void => {
+      if (pending) return;
+      pending = true;
+      const current = ++generation;
+      queueMicrotask(() => {
+        if (current !== generation) return;
+        pending = false;
+        callback();
+      });
+    };
+    return Object.assign(schedule, {
+      cancel: (): void => { pending = false; generation += 1; },
+    });
+  },
 }));
 vi.mock('../../../src/app/plugin/atlasLeaves', () => ({ closeMapTab: vi.fn(), getLoadedAtlasView: vi.fn(() => null) }));
 vi.mock('../../../src/app/ui/notice', () => ({ showNotice: vi.fn() }));
@@ -46,6 +63,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 /** Starts Atlas on a vault: the index, its first check, and the vault's events. */
 async function start(vault: InMemoryApp): Promise<Device> {
+  resolveAtlasStoragePath(vault.app);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();
@@ -129,11 +147,46 @@ interface Library {
 }
 
 /** What the library holds: its files in the vault and what Atlas reads from them. */
-async function libraryOf({ assets, ...vault }: Device): Promise<Library> {
+async function libraryOf({ assets, ...vault }: Device, storagePath = ROOT): Promise<Library> {
+  const canonicalPath = (path: string): string =>
+    storagePath !== ROOT && (path === storagePath || path.startsWith(`${storagePath}/`))
+      ? ROOT + path.slice(storagePath.length)
+      : path;
+  const records = structuredClone(await assets.getAssets()).map((asset) => {
+    if (asset.filePath) asset.filePath = canonicalPath(asset.filePath);
+    switch (asset.type) {
+      case 'token':
+        asset.imagePath = canonicalPath(asset.imagePath);
+        if (asset.thumbnailPath) asset.thumbnailPath = canonicalPath(asset.thumbnailPath);
+        if (asset.statblockPath) asset.statblockPath = canonicalPath(asset.statblockPath);
+        break;
+      case 'map':
+        asset.mapFilePath = canonicalPath(asset.mapFilePath);
+        if (asset.thumbnailPath) asset.thumbnailPath = canonicalPath(asset.thumbnailPath);
+        break;
+      case 'scene':
+        if (asset.data?.mapPath) asset.data.mapPath = canonicalPath(asset.data.mapPath);
+        break;
+      case 'note':
+        asset.notePath = canonicalPath(asset.notePath);
+        break;
+      case 'encounter':
+      case 'player':
+        for (const token of [...(asset.tokens ?? []), ...(asset.data?.tokens ?? [])]) {
+          token.imagePath = canonicalPath(token.imagePath);
+          if (token.statblockPath) token.statblockPath = canonicalPath(token.statblockPath);
+        }
+        break;
+      case 'statblock':
+      case 'character':
+        break;
+    }
+    return asset;
+  });
   return {
-    files: filesBelow(vault, ROOT, false),
+    files: filesBelow(vault, storagePath, false),
     // Copies: the index hands out its own records, which it changes in place.
-    assets: structuredClone(await assets.getAssets()).sort((a, b) => a.id.localeCompare(b.id)),
+    assets: records.sort((a, b) => a.id.localeCompare(b.id)),
     collections: structuredClone(await assets.getCollections()),
     defaultCollection: assets.getDefaultCollectionId(),
     vaultId: await assets.knownVaultId(),
@@ -168,15 +221,15 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     expect(somethingAtRoot(device)).toBe(false);
   });
 
-  it('holds no library while the folder is away, closes its open scene and says where the library is looked for', async () => {
+  it('keeps using the library at its new location without closing its open scene', async () => {
     const device = await library();
+    const before = await libraryOf(device);
 
     await moveInObsidian(device, ROOT, AWAY);
 
-    expect(await device.assets.getAssets()).toEqual([]);
-    expect(closeMapTab).toHaveBeenCalledWith(device.app, SCENE);
-    expect(showNotice).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(showNotice).mock.calls[0]?.[0]).toContain(AWAY);
+    expect(await libraryOf(device, AWAY)).toEqual(before);
+    expect(closeMapTab).not.toHaveBeenCalled();
+    expect(showNotice).not.toHaveBeenCalled();
   });
 
   it('makes nothing there either when an edit of its open scene was still waiting to be saved', async () => {
@@ -189,6 +242,8 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     await writer.flush();
 
     expect(somethingAtRoot(device)).toBe(false);
+    expect(device.files.has(SCENE)).toBe(false);
+    expect(device.files.has(`${AWAY}/${SCENE.slice(ROOT.length + 1)}`)).toBe(true);
   });
 
   it('is the library it was once the folder is moved back in Obsidian', async () => {
@@ -220,22 +275,22 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
 
     await moveInObsidian(device, ROOT, AWAY);
     const without = await restart(device);
-    await without.app.vault.adapter.rmdir(ROOT, true);
+    expect(without.folders.has(ROOT)).toBe(false);
+    expect(await libraryOf(without, AWAY)).toEqual(before);
     await without.app.vault.adapter.rename(AWAY, ROOT);
     const restarted = await restart(without);
 
     expect(await libraryOf(restarted)).toEqual(before);
   });
 
-  it('does not make the folder again once the GM deletes the empty one a start without the library made, and takes the library back', async () => {
+  it('does not create a second storage folder after restarting with the moved library', async () => {
     const device = await library();
     const before = await libraryOf(device);
 
     await moveInObsidian(device, ROOT, AWAY);
     const without = await restart(device);
-    expect(without.folders.has(`${ROOT}/collections`)).toBe(true);
-    await deleteInObsidian(without, ROOT);
-    expect(somethingAtRoot(without)).toBe(false);
+    expect(without.folders.has(`${ROOT}/collections`)).toBe(false);
+    expect(await libraryOf(without, AWAY)).toEqual(before);
     await moveInObsidian(without, AWAY, ROOT);
 
     expect(await libraryOf(without)).toEqual(before);
@@ -251,6 +306,19 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
 
     expect(await libraryOf(device)).toEqual(before);
   });
+
+  it('follows successive moves without rewriting the library files', async () => {
+    const device = await library();
+    const before = await libraryOf(device);
+    const files = filesBelow(device, ROOT);
+
+    await moveInObsidian(device, ROOT, AWAY);
+    await moveInObsidian(device, AWAY, 'Campaign Data/atlas-vtt');
+
+    expect(await libraryOf(device, 'Campaign Data/atlas-vtt')).toEqual(before);
+    expect(filesBelow(device, 'Campaign Data/atlas-vtt')).toEqual(files);
+    expect(somethingAtRoot(device)).toBe(false);
+  });
 });
 
 describe('the Atlas folder moved while Obsidian is closed', () => {
@@ -262,7 +330,8 @@ describe('the Atlas folder moved while Obsidian is closed', () => {
     await device.app.vault.adapter.rename(ROOT, AWAY);
     const without = await restart(device);
     expect(filesBelow(without, AWAY)).toEqual(files);
-    expect(await without.assets.getAssets()).toEqual([]);
+    expect(await libraryOf(without, AWAY)).toEqual(before);
+    expect(without.folders.has(ROOT)).toBe(false);
 
     await without.app.vault.adapter.rmdir(ROOT, true);
     await without.app.vault.adapter.rename(AWAY, ROOT);

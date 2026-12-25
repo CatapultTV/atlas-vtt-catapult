@@ -1,15 +1,16 @@
 import type { App } from 'obsidian';
 import { ensureFolder } from '../../plugin/vaultFolders';
-import { ATLAS_VTT_DIR, collectionFolderPath } from '../assetPaths';
+import { COLLECTION_DATA_DIR, collectionFolderPath } from '../assetPaths';
 import type { CollectionMetadata } from '../AssetService';
 import { mapStrings } from '../../utils/mapStrings';
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { isRecord } from '../../utils/guards';
-import { installFilePath } from '../library/libraryPaths';
+import { INSTALL_FILE, installFilePath } from '../library/libraryPaths';
+
+export { COLLECTION_DATA_DIR };
 
 /** Hidden and device-local: import backups and the index cache, which no sync tool should carry. */
-export const COLLECTION_DATA_DIR = `${ATLAS_VTT_DIR}/.atlas-data`;
-const LEGACY_INSTALLS_DIR = `${COLLECTION_DATA_DIR}/installs`;
+const legacyInstallsDir = (): string => `${COLLECTION_DATA_DIR}/installs`;
 
 /** The collection record fields an update compares one by one. */
 export const COLLECTION_FIELDS = ['name', 'description', 'tags', 'settings'] as const;
@@ -88,7 +89,7 @@ export interface InstallRecord {
 export type InstalledById = Pick<InstallRecord, 'templates' | 'presets' | 'diceSets'>;
 
 /** Where versions before install records synced kept them, by collection uid. */
-const legacyRecordPath = (uid: string): string => `${LEGACY_INSTALLS_DIR}/${uid}.json`;
+const legacyRecordPath = (uid: string): string => `${legacyInstallsDir()}/${uid}.json`;
 
 /** The collection a record belongs to: its folder and its identity. */
 type InstalledCollection = Pick<CollectionMetadata, 'id' | 'uid'>;
@@ -140,13 +141,14 @@ export async function readInstallRecord(app: App, collection: InstalledCollectio
 }
 
 export async function writeInstallRecord(app: App, record: InstallRecord): Promise<void> {
-  const path = installFilePath(record.collectionId);
+  let path = installFilePath(record.collectionId);
   const content = JSON.stringify(record);
   const file = app.vault.getFileByPath(path);
   if (file) {
     await app.vault.process(file, () => content);
   } else {
-    await ensureFolder(app, collectionFolderPath(record.collectionId));
+    const folder = await ensureFolder(app, collectionFolderPath(record.collectionId));
+    path = `${folder.path}/${INSTALL_FILE}`;
     await app.vault.create(path, content);
   }
 }

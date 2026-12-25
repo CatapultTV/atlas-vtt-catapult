@@ -12,7 +12,7 @@ import { SerialLock } from '../utils/serialLock';
 import { runInBackground } from '../utils/backgroundTask';
 import { preserveUnreadableMetadata, readStoredMetadata, type StoredMetadata } from './assetMetadataFile';
 import { collectionNameKey, uniqueCollectionName } from './collectionNaming';
-import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR } from './assetPaths';
+import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, collectionNameProblem, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR, ATLAS_VTT_DIR, remapAtlasStoragePath } from './assetPaths';
 import { planFolderNameFixes } from './collectionFolderNames';
 import { migrateInstallRecords } from './collectionBundle/installRecord';
 import { createCollectionRecord, derivedCollectionRecord, defaultCollectionIdOf, forgetCollection, INITIAL_COLLECTION_ID, moveCollectionRecord, numberedCollectionName, prettifyIdentifier } from './collectionRecords';
@@ -38,6 +38,8 @@ import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
+import { ensureAtlasStorageRoot } from '../atlasStorageInit';
+import { collectionIdForMap, findTokenByImagePath, remappedAsset, remappedCollection } from './remapStoredAssetPaths';
 
 export interface BaseAsset {
   id: string;
@@ -249,8 +251,7 @@ export interface AssetTransferCommit {
  * `collection.json`, `library.json`; see `library/`). Hidden on purpose: every
  * device builds its own from the files, so sync tools must not carry it.
  */
-const ASSETS_METADATA_PATH = getDataFilePath(LEGACY_INDEX_FILE);
-const LEGACY_ASSETS_METADATA_PATH = LEGACY_INDEX_FILE;
+const assetsMetadataPath = (): string => getDataFilePath(LEGACY_INDEX_FILE);
 /** A sync tool may be rewriting the index; a few more reads ride that out. */
 const METADATA_READ_OPTIONS = { retries: 3, retryDelayMs: 200 };
 /** The key under which the cache keeps the library's device-local bookkeeping. */
@@ -306,6 +307,7 @@ export class AssetService {
   }
 
   private async initializeStorage(): Promise<void> {
+    await ensureAtlasStorageRoot(this.app);
     await this.ensureDirectory(ATLAS_VTT_DIR);
     await this.ensureDirectory(GLOBAL_ASSETS_DIR);
     await this.ensureDirectory(COLLECTIONS_DIR);
@@ -362,6 +364,13 @@ export class AssetService {
   }
 
   private async ensureDirectory(path: string): Promise<void> {
+    path = remapAtlasStoragePath(path);
+    const rootAtCall = ATLAS_VTT_DIR;
+    if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
+      const relative = path.slice(rootAtCall.length);
+      const resolvedRoot = await ensureAtlasStorageRoot(this.app);
+      path = resolvedRoot + relative;
+    }
     try {
       const folder = this.app.vault.getAbstractFileByPath(path);
       if (!folder) {
@@ -377,12 +386,19 @@ export class AssetService {
   }
 
   private async ensureDirectoryViaAdapter(path: string): Promise<void> {
+    path = remapAtlasStoragePath(path);
+    const rootAtCall = ATLAS_VTT_DIR;
+    if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
+      const relative = path.slice(rootAtCall.length);
+      const resolvedRoot = await ensureAtlasStorageRoot(this.app);
+      path = resolvedRoot + relative;
+    }
     await ensureAdapterFolder(this.app, path);
   }
 
   private async ensureCollectionStructure(collectionName: string): Promise<void> {
+    await this.ensureDirectory(`${COLLECTIONS_DIR}/${collectionName}`);
     const collectionPath = `${COLLECTIONS_DIR}/${collectionName}`;
-    await this.ensureDirectory(collectionPath);
     
     // Ensure all subdirectories exist ('assets' is global, not per collection)
     const subdirs = ['tokens', 'notes', 'statblocks', 'maps', 'characters', 'scenes', 'encounters', 'players'];
@@ -403,8 +419,8 @@ export class AssetService {
    */
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
-    const current = (await wholeFileAt(this.app.vault.adapter, ASSETS_METADATA_PATH)) ?? ASSETS_METADATA_PATH;
-    const paths = legacyApplies ? [current, LEGACY_ASSETS_METADATA_PATH] : [current];
+    const current = (await wholeFileAt(this.app.vault.adapter, assetsMetadataPath())) ?? assetsMetadataPath();
+    const paths = legacyApplies ? [current, LEGACY_INDEX_FILE] : [current];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
@@ -422,6 +438,13 @@ export class AssetService {
       return stored.kind !== 'current';
     });
     this.indexChanged();
+  }
+
+
+  /** Called after Obsidian reports a move of the storage root. Does not write the moved files. */
+  followStorageFolderMove(): void {
+    this.library.restore(this.library.bookkeeping);
+    this.libraryAway = false;
   }
 
   /** The cached index without the library bookkeeping stored beside it, which the library sync takes. */
@@ -629,8 +652,8 @@ export class AssetService {
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
-    await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
-    await writeWhole(this.app.vault.adapter, ASSETS_METADATA_PATH, content);
+    await this.ensureDirectoryViaAdapter(assetsMetadataPath().substring(0, assetsMetadataPath().lastIndexOf('/')));
+    await writeWhole(this.app.vault.adapter, assetsMetadataPath(), content);
   }
 
   /**
@@ -724,12 +747,12 @@ export class AssetService {
   async getCollections(): Promise<CollectionMetadata[]> {
     await this.ensureLoaded();
 
-    return Object.values(this.metadata!.collections);
+    return Object.values(this.metadata!.collections).map((collection) => remappedCollection(collection, remapAtlasStoragePath));
   }
 
   /** The collections of the index as loaded, without waiting for it; none before it has loaded. */
   loadedCollections(): CollectionMetadata[] {
-    return Object.values(this.metadata?.collections ?? {});
+    return Object.values(this.metadata?.collections ?? {}).map((collection) => remappedCollection(collection, remapAtlasStoragePath));
   }
 
   /** The collection new content goes to when none is chosen; it cannot be deleted. */
@@ -836,7 +859,8 @@ export class AssetService {
     await this.ensureLoaded();
     const uid = this.metadata!.collections[collectionId]?.uid;
     await this.matchFolderNames(collectionId);
-    return Object.values(this.metadata!.collections).find((collection) => collection.uid === uid) ?? null;
+    const collection = Object.values(this.metadata!.collections).find((candidate) => candidate.uid === uid);
+    return collection ? remappedCollection(collection, remapAtlasStoragePath) : null;
   }
 
   /**
@@ -1070,13 +1094,15 @@ export class AssetService {
       assets = filteredByType;
     }
 
-    return assets;
+    return assets.map((asset) => remappedAsset(asset, remapAtlasStoragePath));
   }
 
   async getAssetById(id: string): Promise<Asset | null> {
     await this.ensureLoaded();
 
-    return this.metadata!.assets[id] || null;
+    const asset = this.metadata!.assets[id];
+    if (!asset) return null;
+    return remappedAsset(asset, remapAtlasStoragePath);
   }
 
   async updateAsset(id: string, updates: AssetUpdates): Promise<void> {
@@ -1173,12 +1199,16 @@ export class AssetService {
 
   async getCollection(collectionId: string): Promise<CollectionMetadata | null> {
     await this.ensureLoaded();
-    return this.metadata!.collections[collectionId] ?? null;
+    const collection = this.metadata!.collections[collectionId];
+    if (!collection) return null;
+    return remappedCollection(collection, remapAtlasStoragePath);
   }
 
   async findCollectionByUid(uid: string): Promise<CollectionMetadata | null> {
     await this.ensureLoaded();
-    return Object.values(this.metadata!.collections).find((collection) => collection.uid === uid) ?? null;
+    const collection = Object.values(this.metadata!.collections).find((candidate) => candidate.uid === uid);
+    if (!collection) return null;
+    return remappedCollection(collection, remapAtlasStoragePath);
   }
 
   /** Whether the starter tokens were added to this vault, on any device. */
@@ -1391,7 +1421,8 @@ export class AssetService {
   /** Every library token, read from the index in memory; none before it was loaded. For menus that open at once. */
   loadedTokenAssets(): TokenAsset[] {
     const assets = this.metadata ? Object.values(this.metadata.assets) : [];
-    return assets.filter((asset): asset is TokenAsset => asset.type === 'token');
+    return assets.filter((asset): asset is TokenAsset => asset.type === 'token')
+      .map((asset) => remappedAsset(asset, remapAtlasStoragePath) as TokenAsset);
   }
 
   /**
@@ -1612,31 +1643,18 @@ export class AssetService {
   /** Get settings for a collection, returns defaults if none set */
   getCollectionSettings(collectionId: string): CollectionSettings {
     const collection = this.metadata?.collections[collectionId];
-    return collection?.settings ?? { conditions: [] };
+    if (!collection?.settings) return { conditions: [] };
+    return remappedCollection(collection, remapAtlasStoragePath).settings;
   }
 
   /** The library token drawn with this artwork, read from the loaded index. */
   findTokenAssetByImagePath(imagePath: string): TokenAsset | null {
-    if (!this.metadata) return null;
-    return Object.values(this.metadata.assets).find(
-      (asset): asset is TokenAsset => asset.type === 'token' && asset.imagePath === imagePath,
-    ) ?? null;
+    return this.metadata ? findTokenByImagePath(this.metadata, imagePath, remapAtlasStoragePath) as TokenAsset | null : null;
   }
 
   /** Get the collection ID that a given map file belongs to */
   getCollectionForMap(mapFilePath: string): string | null {
-    if (!this.metadata) return null;
-    // Maps live under atlas-vtt/collections/{collectionId}/scenes/
-    const match = mapFilePath.match(/collections\/([^/]+)\//);
-    const candidate = match?.[1];
-    if (!candidate) {
-      return null;
-    }
-    if (this.metadata.collections[candidate]) {
-      return candidate;
-    }
-    const normalized = candidate.toLowerCase();
-    return Object.keys(this.metadata.collections).find((id) => id.toLowerCase() === normalized) ?? null;
+    return this.metadata ? collectionIdForMap(this.metadata, mapFilePath, remapAtlasStoragePath) : null;
   }
 
   /**

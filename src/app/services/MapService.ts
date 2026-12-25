@@ -1,4 +1,7 @@
 import { App, TFile } from 'obsidian';
+import { ATLAS_VTT_DIR, remapAtlasStoragePath } from './assetPaths';
+import { ensureAtlasStorageRoot } from '../atlasStorageInit';
+import { runInBackground } from '../utils/backgroundTask';
 import { MapController } from '../MapController';
 import { EventEmitter } from '../utils/typedEmitter';
 import { RendererService } from './RendererService';
@@ -256,7 +259,15 @@ export class MapService {
   private recoverFromFailedLoad(rendererService: RendererService, filePath: string, error: unknown): void {
     // Without this the view only shows an empty canvas
     const reason = describeError(error).replace(/^\[\w+\]\s*/, '');
-    showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+    const storageIsMoving = filePath.startsWith(`${ATLAS_VTT_DIR}/`) && !this.app.vault.getFolderByPath(ATLAS_VTT_DIR);
+    if (storageIsMoving) {
+      runInBackground(ensureAtlasStorageRoot(this.app).then(() => {
+        const resolvedPath = remapAtlasStoragePath(filePath);
+        if (!this.app.vault.getFileByPath(resolvedPath)) showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+      }), 'Checking the map after Atlas storage returns');
+    } else {
+      showNotice(t('map.openFailed', { name: sceneNameOf(filePath), reason }), 0);
+    }
 
     // A load that failed before it switched the store leaves the previous map open and saved as before
     const mapStillLoaded = this.store.getState().mapLoaded;
@@ -316,6 +327,13 @@ export class MapService {
   /** The path of the loaded map, or null if none is loaded. */
   public getCurrentMapFilePath(): string | null {
     return this.currentMapFilePath;
+  }
+
+  /** Keeps the loaded map's path current and cancels any stale load when a parent folder moves. */
+  public handleFolderRenamed(oldPath: string, newPath: string): void {
+    if (!this.currentMapFilePath || (this.currentMapFilePath !== oldPath && !this.currentMapFilePath.startsWith(`${oldPath}/`))) return;
+    this.loads.cancel();
+    this.currentMapFilePath = newPath + this.currentMapFilePath.slice(oldPath.length);
   }
 
   /** Keeps the loaded map's path current when its file is renamed. */

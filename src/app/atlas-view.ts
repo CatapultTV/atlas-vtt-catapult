@@ -573,10 +573,29 @@ export class AtlasView extends FileView {
   }
 
   /** Points what the scene names at or below a renamed folder at its new place, untracked like a renamed file. */
-  public handleFolderRenamed(oldPath: string, newPath: string): void {
+  public handleFolderRenamed(oldPath: string, newPath: string, reloadActiveMap = false, cancelStaleLoad = false): void {
+    const oldMapPath = this.currentMapFilePath;
+    const mapMoved = oldMapPath === oldPath || oldMapPath?.startsWith(`${oldPath}/`) === true;
+    const newMapPath = mapMoved && oldMapPath ? newPath + oldMapPath.slice(oldPath.length) : null;
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
+    if (cancelStaleLoad || reloadActiveMap) this._serviceManager.getMapService().handleFolderRenamed(oldPath, newPath);
+    if (!reloadActiveMap) return;
+    const tabs = this.tabMetaStore.getState();
+    for (const tab of tabs.tabs) {
+      if (tab.filePath !== oldPath && !tab.filePath.startsWith(`${oldPath}/`)) continue;
+      const path = newPath + tab.filePath.slice(oldPath.length);
+      const file = this.app.vault.getFileByPath(path);
+      tabs.updateTabFilePath(tab.filePath, path, file?.basename ?? path.slice(path.lastIndexOf('/') + 1).replace(/\\.atlasmap$/, ''));
+    }
+    if (!newMapPath) return;
+    this.currentMapFilePath = newMapPath;
+    const file = this.app.vault.getFileByPath(newMapPath);
+    if (!(file instanceof TFile)) return;
+    this.file = file;
+    const activeTabId = this.tabMetaStore.getState().activeTabId;
+    const camera = activeTabId ? this.viewportCache.get(activeTabId) : undefined;
+    runInBackground(this.onLoadFile(file, camera), 'Reloading the map after its folder moved');
   }
-
   /**
    * Lets `rewrite` replace the file of the scene the store holds, then loads the scene again
    * from it, keeping the camera where it is. Pending changes are saved first
@@ -587,12 +606,10 @@ export class AtlasView extends FileView {
     // The store decides which scene that is: the view's file names a tab that may not have opened
     const file = this.sceneFile();
     if (!file) return;
-
     const request = ++this.sceneRequests;
     // Only a loaded scene has a camera to keep
     const tabId = this.loadedTabId();
     if (tabId) this.saveViewportState(tabId);
-
     // Nothing the store holds may be saved over the rewritten file. A load that is still
     // running is stopped as well: finishing meanwhile, it would mark the store as loaded
     // with the content from before and queue that for saving.
@@ -608,7 +625,6 @@ export class AtlasView extends FileView {
       if (request === this.sceneRequests) await this.performSceneLoad(file);
       throw error;
     }
-
     // A tab switch made meanwhile shows its own scene
     if (request !== this.sceneRequests) return;
     if (!(await this.performSceneLoad(file, tabId ? this.viewportCache.get(tabId) : undefined))) return;

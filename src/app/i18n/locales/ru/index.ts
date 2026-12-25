@@ -41,6 +41,7 @@ import { gmScreen } from './gmScreen';
 import { palette } from './palette';
 import { picker } from './picker';
 import { settings } from './settings';
+import { storage } from './storage';
 import { snapshots } from './snapshots';
 import { statblock } from './statblock';
 import { statblockEditor } from './statblockEditor';
@@ -178,6 +179,7 @@ export const ru: Translation = mergeTranslations(
   palette,
   picker,
   settings,
+  storage,
   snapshots,
   statblock,
   statblockEditor,
