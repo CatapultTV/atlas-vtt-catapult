@@ -29,6 +29,7 @@ import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
 import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
+import { updateFolderTabPaths } from './services/folderTabPaths';
 
 export { ATLAS_VIEW_TYPE };
 
@@ -580,13 +581,7 @@ export class AtlasView extends FileView {
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
     if (cancelStaleLoad || reloadActiveMap) this._serviceManager.getMapService().handleFolderRenamed(oldPath, newPath);
     if (!reloadActiveMap) return;
-    const tabs = this.tabMetaStore.getState();
-    for (const tab of tabs.tabs) {
-      if (tab.filePath !== oldPath && !tab.filePath.startsWith(`${oldPath}/`)) continue;
-      const path = newPath + tab.filePath.slice(oldPath.length);
-      const file = this.app.vault.getFileByPath(path);
-      tabs.updateTabFilePath(tab.filePath, path, file?.basename ?? path.slice(path.lastIndexOf('/') + 1).replace(/\\.atlasmap$/, ''));
-    }
+    updateFolderTabPaths(this.app, this.tabMetaStore.getState(), oldPath, newPath);
     if (!newMapPath) return;
     this.currentMapFilePath = newMapPath;
     const file = this.app.vault.getFileByPath(newMapPath);

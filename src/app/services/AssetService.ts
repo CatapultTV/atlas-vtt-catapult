@@ -2,7 +2,7 @@ import { parseResourceDefinitions } from '../resources/resourceDefinitions';
 import { isCheckableBatch, wasRegistrationSaved } from './assetRegistrationRecovery';
 import { SettingsService } from './SettingsService';
 import { App, TFile, TFolder } from 'obsidian';
-import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
+import { renameFolderInVault } from '../plugin/vaultFolders';
 import { wholeFileAt, writeWhole } from '../plugin/wholeFiles';
 import type { TokenStateSnapshot } from '../types';
 import type { TokenLook } from '../tokenLooks/lookTypes';
@@ -39,6 +39,7 @@ import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
 import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 import { ensureAtlasStorageRoot } from '../atlasStorageInit';
+import { ensureAssetDirectory, ensureAssetDirectoryViaAdapter } from './assetStorageFolders';
 import { collectionIdForMap, findTokenByImagePath, remappedAsset, remappedCollection } from './remapStoredAssetPaths';
 
 export interface BaseAsset {
@@ -363,37 +364,12 @@ export class AssetService {
     }
   }
 
-  private async ensureDirectory(path: string): Promise<void> {
-    path = remapAtlasStoragePath(path);
-    const rootAtCall = ATLAS_VTT_DIR;
-    if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
-      const relative = path.slice(rootAtCall.length);
-      const resolvedRoot = await ensureAtlasStorageRoot(this.app);
-      path = resolvedRoot + relative;
-    }
-    try {
-      const folder = this.app.vault.getAbstractFileByPath(path);
-      if (!folder) {
-        // Only create if it doesn't exist
-        await this.app.vault.createFolder(path);
-      }
-    } catch (e) {
-      // Silently handle "folder already exists" errors
-      if (e instanceof Error && !e.message.includes('already exists')) {
-        console.error('[AssetService] Error creating folder:', path, e);
-      }
-    }
+  private ensureDirectory(path: string): Promise<void> {
+    return ensureAssetDirectory(this.app, path);
   }
 
-  private async ensureDirectoryViaAdapter(path: string): Promise<void> {
-    path = remapAtlasStoragePath(path);
-    const rootAtCall = ATLAS_VTT_DIR;
-    if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
-      const relative = path.slice(rootAtCall.length);
-      const resolvedRoot = await ensureAtlasStorageRoot(this.app);
-      path = resolvedRoot + relative;
-    }
-    await ensureAdapterFolder(this.app, path);
+  private ensureDirectoryViaAdapter(path: string): Promise<void> {
+    return ensureAssetDirectoryViaAdapter(this.app, path);
   }
 
   private async ensureCollectionStructure(collectionName: string): Promise<void> {
