@@ -5,8 +5,16 @@ interface FolderTabState {
   updateTabFilePath(oldPath: string, newPath: string, displayName: string): void;
 }
 
-/** Retargets open scene tabs when their containing folder is renamed. */
-export function updateFolderTabPaths(app: App, state: FolderTabState, oldPath: string, newPath: string): void {
+/** Retargets open scene tabs and the active map path when their folder is renamed. */
+export function retargetFolderTabs(
+  app: App,
+  state: FolderTabState,
+  currentMapFilePath: string | null,
+  oldPath: string,
+  newPath: string,
+): string | null {
+  const mapMoved = currentMapFilePath === oldPath || currentMapFilePath?.startsWith(`${oldPath}/`) === true;
+  const newMapPath = mapMoved && currentMapFilePath ? newPath + currentMapFilePath.slice(oldPath.length) : null;
   for (const tab of state.tabs) {
     if (tab.filePath !== oldPath && !tab.filePath.startsWith(`${oldPath}/`)) continue;
     const path = newPath + tab.filePath.slice(oldPath.length);
@@ -14,4 +22,5 @@ export function updateFolderTabPaths(app: App, state: FolderTabState, oldPath: s
     const name = file?.basename ?? path.slice(path.lastIndexOf('/') + 1).replace(/\\.atlasmap$/, '');
     state.updateTabFilePath(tab.filePath, path, name);
   }
+  return newMapPath;
 }

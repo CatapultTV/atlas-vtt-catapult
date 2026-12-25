@@ -29,7 +29,7 @@ import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
 import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
-import { updateFolderTabPaths } from './services/folderTabPaths';
+import { retargetFolderTabs } from './services/folderTabPaths';
 
 export { ATLAS_VIEW_TYPE };
 
@@ -575,13 +575,10 @@ export class AtlasView extends FileView {
 
   /** Points what the scene names at or below a renamed folder at its new place, untracked like a renamed file. */
   public handleFolderRenamed(oldPath: string, newPath: string, reloadActiveMap = false, cancelStaleLoad = false): void {
-    const oldMapPath = this.currentMapFilePath;
-    const mapMoved = oldMapPath === oldPath || oldMapPath?.startsWith(`${oldPath}/`) === true;
-    const newMapPath = mapMoved && oldMapPath ? newPath + oldMapPath.slice(oldPath.length) : null;
+    const newMapPath = retargetFolderTabs(this.app, this.tabMetaStore.getState(), this.currentMapFilePath, oldPath, newPath);
     runUntracked(this.store, () => this.store.getState().retargetRenamedFolder(oldPath, newPath));
     if (cancelStaleLoad || reloadActiveMap) this._serviceManager.getMapService().handleFolderRenamed(oldPath, newPath);
     if (!reloadActiveMap) return;
-    updateFolderTabPaths(this.app, this.tabMetaStore.getState(), oldPath, newPath);
     if (!newMapPath) return;
     this.currentMapFilePath = newMapPath;
     const file = this.app.vault.getFileByPath(newMapPath);
