@@ -146,6 +146,8 @@ declare const __ATLAS_RELEASE_BUILD__: boolean;
 export default class AtlasVTTPlugin extends Plugin {
   /** Read by each view's ServiceManager so all views share one settings instance. */
   public settingsService!: SettingsService;
+  /** Resolves once the configured storage path has been selected after workspace restoration. */
+  public storagePathReady: Promise<unknown> = Promise.resolve();
   /** Created lazily by the first view's ServiceManager and shared by all views. */
   public widgetSyncService: WidgetSyncService | undefined;
 
@@ -213,6 +215,7 @@ export default class AtlasVTTPlugin extends Plugin {
     const existingInstallation = waitForWorkspaceLayout(this.app).then(() =>
       this.unloaded ? false : resolveAtlasStoragePath(this.app),
     );
+    this.storagePathReady = existingInstallation;
     const storageReady = existingInstallation.then(async () => {
       if (this.unloaded) return;
       await initializeAtlasStorage(this.app);
