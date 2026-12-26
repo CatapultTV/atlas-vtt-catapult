@@ -61,6 +61,11 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
   return hasConfiguredPath || Boolean(appInstance.vault.getFolderByPath(selectedPath));
 }
 
+/** Wait until Obsidian has restored the workspace before inspecting vault storage. */
+export function waitForWorkspaceLayout(appInstance: App): Promise<void> {
+  return new Promise((resolve) => appInstance.workspace.onLayoutReady(resolve));
+}
+
 /** Store the app instance before storage services start. */
 export async function initializeAtlasStorage(appInstance: App): Promise<void> {
   if (app) return;
