@@ -1,4 +1,4 @@
-import { TFolder, type App } from 'obsidian';
+import { Notice, TFolder, type App } from 'obsidian';
 import { addAtlasStoragePathAliases, setAtlasStoragePath, ATLAS_VTT_DIR } from './services/assetPaths';
 import { setLibraryStoragePath } from './services/library/libraryPaths';
 
@@ -125,19 +125,17 @@ async function ensureAtlasStorageRootOnce(appInstance: App, state: StorageState)
     const { askToRecreateAtlasStorage } = await import('./ui/missingAtlasStorageModal');
     const recreate = await askToRecreateAtlasStorage(appInstance, ATLAS_VTT_DIR);
     if (appInstance.vault.getFolderByPath(ATLAS_VTT_DIR)) return ATLAS_VTT_DIR;
-    if (recreate) {
-      await createStorageFolder(appInstance);
-      return ATLAS_VTT_DIR;
-    }
+    if (recreate && await createStorageFolder(appInstance)) return ATLAS_VTT_DIR;
   }
   return waitForStorageFolder(appInstance, state);
 }
 
-async function createStorageFolder(appInstance: App): Promise<void> {
+async function createStorageFolder(appInstance: App): Promise<boolean> {
   const path = ATLAS_VTT_DIR;
   const otherStorageFolder = (appInstance.vault.getAllFolders?.() ?? []).find((folder) => folder.name === 'atlas-vtt' && folder.path !== path);
   if (otherStorageFolder) {
-    throw new Error(`An atlas-vtt folder already exists at "${otherStorageFolder.path}". Update the storage path setting to use that folder instead of recreating it.`);
+    new Notice(`An atlas-vtt folder already exists at "${otherStorageFolder.path}". Change the storage path in Atlas VTT's Obsidian settings to use it instead of creating a duplicate.`);
+    return false;
   }
   try {
     await appInstance.vault.createFolder(path);
@@ -145,6 +143,7 @@ async function createStorageFolder(appInstance: App): Promise<void> {
     if (!appInstance.vault.getFolderByPath(path)) throw error;
   }
   updateAtlasStoragePath(appInstance, path);
+  return true;
 }
 
 function waitForStorageFolder(appInstance: App, state: StorageState): Promise<string> {
