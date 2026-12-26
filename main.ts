@@ -286,7 +286,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     // Don't keep onload pending: Obsidian finishes loading plugins before it signals layout readiness.
     void storageReady.then(async () => {
-        await this.settingsService.initialize();
+      await this.settingsService.initialize();
       if (this.unloaded) return;
       registerPieceLookSync(this, this.settingsService);
       const looks = LookService.forApp(this.app, this.settingsService);
@@ -306,9 +306,9 @@ export default class AtlasVTTPlugin extends Plugin {
       this.changelogService = changelogService;
       this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => changelogService.open() });
       const updateWatch = registerUpdateWatch(this, this.settingsService);
-  
+
       this.imageDisplayService = new ImageDisplayService(this.app);
-  
+
       const account = registerAtlasAccount(this);
       const onlinePlay = registerOnlinePlay(this, account);
       this.onlinePlay = onlinePlay;
@@ -340,7 +340,7 @@ export default class AtlasVTTPlugin extends Plugin {
       });
       registerStatblockFileMenu(this);
       registerStatblockInitiativeMenu(this);
-  
+
       if (this.unloaded) return;
       registerColorSwatchIcons();
       this.imageDisplayService.registerContextMenu();
@@ -350,7 +350,7 @@ export default class AtlasVTTPlugin extends Plugin {
       runInBackground(addStarterTokens(this.app, AssetService.getInstance(this.app), this.settingsService), 'Adding the starter tokens');
       runInBackground(carryOverTokenBars(this.app, this.settingsService), 'Carrying over the token bar settings');
       runInBackground(migrateLegacySnapshots(this.app, AssetService.getInstance(this.app)), 'Moving scene snapshots into their collections');
-      }).catch((error: unknown) => console.error('[Atlas] Startup failed:', error));
+    }).catch((error: unknown) => console.error('[Atlas] Startup failed:', error));
   }
 
 
