@@ -1,4 +1,5 @@
-import { Notice, PluginSettingTab, Setting, type App, type Plugin } from 'obsidian';
+import { PluginSettingTab, Setting, type App, type Plugin, type SettingDefinitionItem } from 'obsidian';
+import { showNotice } from '../ui/notice';
 import { configureAtlasStoragePath } from '../atlasStorageInit';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
 
@@ -8,12 +9,26 @@ export class AtlasStorageSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-    let path = ATLAS_VTT_DIR;
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [{
+      type: 'group',
+      heading: 'Atlas storage',
+      items: [{
+        name: 'Atlas storage folder',
+        desc: 'Vault path to the folder named "atlas-vtt". Changing this does not move existing files. If the folder is missing, Atlas will ask whether to recreate it or wait.',
+        render: (setting) => this.renderStoragePath(setting),
+      }],
+    }];
+  }
 
-    new Setting(containerEl)
+  display(): void {
+    this.containerEl.empty();
+    this.renderStoragePath(new Setting(this.containerEl));
+  }
+
+  private renderStoragePath(setting: Setting): void {
+    let path = ATLAS_VTT_DIR;
+    setting
       .setName('Atlas storage folder')
       .setDesc('Vault path to the folder named "atlas-vtt". Changing this does not move existing files. If the folder is missing, Atlas will ask whether to recreate it or wait.')
       .addText((text) => {
@@ -26,8 +41,8 @@ export class AtlasStorageSettingTab extends PluginSettingTab {
         button.setCta();
         button.onClick(() => {
           void configureAtlasStoragePath(this.app, path).then(
-            () => new Notice('Atlas storage folder path updated.'),
-            (error: unknown) => new Notice(error instanceof Error ? error.message : 'Could not update the Atlas storage folder path.'),
+            () => showNotice('Atlas storage folder path updated.'),
+            (error: unknown) => showNotice(error instanceof Error ? error.message : 'Could not update the Atlas storage folder path.'),
           );
         });
       });

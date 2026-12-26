@@ -73,11 +73,12 @@ async function start(vault: InMemoryApp): Promise<Device> {
 }
 
 /** Obsidian closed and opened again on the same disk and the same device. */
-async function restart(device: InMemoryApp): Promise<Device> {
+async function restart(device: InMemoryApp, storagePath?: string): Promise<Device> {
   const rootThere = device.folders.has(ROOT);
   const vault = createInMemoryApp({ files: Object.fromEntries(device.files), folders: [...device.folders] });
   if (!rootThere) vault.folders.delete(ROOT);
   for (const [key, value] of device.localStorage) vault.app.saveLocalStorage(key, value);
+  if (storagePath) vault.app.saveLocalStorage('atlas-vtt:storage-path', storagePath);
   return start(vault);
 }
 
@@ -264,7 +265,7 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
 
     await moveInObsidian(device, ROOT, AWAY);
     await device.app.vault.adapter.rename(AWAY, ROOT);
-    const restarted = await restart(device);
+    const restarted = await restart(device, AWAY);
 
     expect(await libraryOf(restarted)).toEqual(before);
   });
@@ -274,11 +275,11 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     const before = await libraryOf(device);
 
     await moveInObsidian(device, ROOT, AWAY);
-    const without = await restart(device);
+    const without = await restart(device, AWAY);
     expect(without.folders.has(ROOT)).toBe(false);
     expect(await libraryOf(without, AWAY)).toEqual(before);
     await without.app.vault.adapter.rename(AWAY, ROOT);
-    const restarted = await restart(without);
+    const restarted = await restart(without, ROOT);
 
     expect(await libraryOf(restarted)).toEqual(before);
   });
@@ -300,9 +301,9 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
     const device = await library();
     const before = await libraryOf(device);
 
-    await moveInObsidian(device, ROOT, 'Atlas library');
+    await moveInObsidian(device, ROOT, 'Games/atlas-vtt');
     expect(somethingAtRoot(device)).toBe(false);
-    await moveInObsidian(device, 'Atlas library', ROOT);
+    await moveInObsidian(device, 'Games/atlas-vtt', ROOT);
 
     expect(await libraryOf(device)).toEqual(before);
   });
@@ -335,7 +336,7 @@ describe('the Atlas folder moved while Obsidian is closed', () => {
 
     await without.app.vault.adapter.rmdir(ROOT, true);
     await without.app.vault.adapter.rename(AWAY, ROOT);
-    expect(await libraryOf(await restart(without))).toEqual(before);
+    expect(await libraryOf(await restart(without, ROOT))).toEqual(before);
   });
 });
 

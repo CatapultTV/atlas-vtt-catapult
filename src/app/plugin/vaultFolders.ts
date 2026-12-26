@@ -8,6 +8,9 @@ import { ATLAS_VTT_DIR, remapAtlasStoragePath } from '../services/assetPaths';
  */
 export async function ensureFolder(app: App, path: string): Promise<TFolder> {
   let normalizedPath = normalizePath(remapAtlasStoragePath(path));
+  const existingAtRequestedPath = app.vault.getAbstractFileByPath(normalizedPath);
+  if (existingAtRequestedPath instanceof TFolder) return existingAtRequestedPath;
+  if (existingAtRequestedPath) throw new Error(`Path exists but is not a folder: ${normalizedPath}`);
   const rootAtCall = ATLAS_VTT_DIR;
   if (normalizedPath === rootAtCall || normalizedPath.startsWith(`${rootAtCall}/`)) {
     const relative = normalizedPath.slice(rootAtCall.length);

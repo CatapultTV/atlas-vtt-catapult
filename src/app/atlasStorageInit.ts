@@ -1,4 +1,5 @@
-import { Notice, TFolder, type App } from 'obsidian';
+import { TFolder, type App } from 'obsidian';
+import { showNotice } from './ui/notice';
 import { addAtlasStoragePathAliases, setAtlasStoragePath, ATLAS_VTT_DIR } from './services/assetPaths';
 import { setLibraryStoragePath } from './services/library/libraryPaths';
 
@@ -67,8 +68,8 @@ export async function initializeAtlasStorage(appInstance: App): Promise<void> {
 }
 
 /** Update the shared storage path only after the configured folder exists or was explicitly recreated. */
-export function updateAtlasStoragePath(appInstance: App, path: string): void {
-  const folder = appInstance.vault.getFolderByPath(path);
+export function updateAtlasStoragePath(appInstance: App, path: string, renamedFolder?: TFolder): void {
+  const folder = renamedFolder ?? appInstance.vault.getFolderByPath(path);
   if (!folder || folder.name !== 'atlas-vtt') throw new Error(`Atlas storage folder does not exist at "${path}"`);
   const state = stateFor(appInstance);
   setAtlasStoragePath(path);
@@ -134,7 +135,7 @@ async function createStorageFolder(appInstance: App): Promise<boolean> {
   const path = ATLAS_VTT_DIR;
   const otherStorageFolder = (appInstance.vault.getAllFolders?.() ?? []).find((folder) => folder.name === 'atlas-vtt' && folder.path !== path);
   if (otherStorageFolder) {
-    new Notice(`An atlas-vtt folder already exists at "${otherStorageFolder.path}". Change the storage path in Atlas VTT's Obsidian settings to use it instead of creating a duplicate.`);
+    showNotice(`An atlas-vtt folder already exists at "${otherStorageFolder.path}". Change the storage path in Atlas VTT's Obsidian settings to use it instead of creating a duplicate.`);
     return false;
   }
   try {
@@ -150,14 +151,14 @@ function waitForStorageFolder(appInstance: App, state: StorageState): Promise<st
   if (state.waitingForStorage) return state.waitingForStorage;
   const existing = appInstance.vault.getFolderByPath(ATLAS_VTT_DIR);
   if (existing?.name === 'atlas-vtt') {
-    updateAtlasStoragePath(appInstance, ATLAS_VTT_DIR);
+    updateAtlasStoragePath(appInstance, ATLAS_VTT_DIR, existing);
     return Promise.resolve(ATLAS_VTT_DIR);
   }
   state.waitingForStorage = new Promise((resolve) => {
     state.resolveWaitingForStorage = resolve;
     const finish = (file: TFolder): void => {
       if (file.path !== ATLAS_VTT_DIR || file.name !== 'atlas-vtt') return;
-      updateAtlasStoragePath(appInstance, file.path);
+      updateAtlasStoragePath(appInstance, file.path, file);
     };
     const renamed = appInstance.vault.on('rename', (file) => { if (file instanceof TFolder) finish(file); });
     const created = appInstance.vault.on('create', (file) => { if (file instanceof TFolder) finish(file); });
