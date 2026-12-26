@@ -9,7 +9,7 @@ import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
 import { initializeAtlasStorage, resolveAtlasStoragePath } from './src/app/atlasStorageInit';
-import { AtlasStorageSettingTab } from './src/app/settings/AtlasStorageSettingTab';
+import { storageSettingsSection } from './src/app/settings/storageSettingsSection';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -67,6 +67,7 @@ import { registerOverlayScrollbars } from './src/app/plugin/overlayScrollbars';
 import { registerPageListenerRelease } from './src/app/plugin/pageListenerRelease';
 import { releasePortalHosts } from './src/app/host/portalHost';
 import { supportSettingsSection } from './src/app/settings/supportSettingsSection';
+import type { AtlasSettingSection } from './src/app/settings/settingSections';
 import { registerAtlasLeafSync } from './src/app/plugin/atlasLeaves';
 import { EXTENSION_ATLASMAP } from './src/app/utils/sceneFiles';
 import { registerColorSwatchIcons } from './src/app/plugin/colorSwatchIcons';
@@ -189,8 +190,9 @@ export default class AtlasVTTPlugin extends Plugin {
     registerPageListenerRelease(this);
     // How large Atlas' controls are follows the pointer, in every window; sound starts with the first tap or key.
     registerPointerAttribute(this);
-    // Register storage recovery before startup can pause while waiting for a missing folder.
-    this.addSettingTab(new AtlasStorageSettingTab(this.app, this));
+    // Register the settings tab before storage startup can pause, so recovery remains available.
+    const atlasSettingsSections: AtlasSettingSection[] = [storageSettingsSection(this.app)];
+    this.addSettingTab(new AtlasSettingTab(this.app, this, () => atlasSettingsSections));
     registerTouchContextMenus(this);
     registerLastInput(this);
     registerAudioUnlock(this);
@@ -308,7 +310,7 @@ export default class AtlasVTTPlugin extends Plugin {
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
-    this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
+    atlasSettingsSections.push(
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
       diceSettingsSection(this.settingsService),
       soundSettingsSection(this.settingsService, soundDirector),
@@ -323,7 +325,7 @@ export default class AtlasVTTPlugin extends Plugin {
       ...onlinePlay.settingsSections(),
       ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
       supportSettingsSection(issueReporter),
-    ]));
+    );
     this.registerEditorSuggest(new HeaderAutocompleteSuggest(this.app));
     registerAtlasLinks(this);
     registerAtlasLeafSync(this);
