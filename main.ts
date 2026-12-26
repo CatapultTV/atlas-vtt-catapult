@@ -210,8 +210,11 @@ export default class AtlasVTTPlugin extends Plugin {
     this.addCommand({ id: 'tablet-diagnostics', name: t('tabletDiag.command'), callback: () => new TabletDiagnosticsModal(this.app, this.manifest).open() });
 
     // Obsidian restores the vault and workspace asynchronously; don't inspect storage until it is ready.
-    const existingInstallation = waitForWorkspaceLayout(this.app).then(() => resolveAtlasStoragePath(this.app));
+    const existingInstallation = waitForWorkspaceLayout(this.app).then(() =>
+      this.unloaded ? false : resolveAtlasStoragePath(this.app),
+    );
     const storageReady = existingInstallation.then(async () => {
+      if (this.unloaded) return;
       await initializeAtlasStorage(this.app);
       await runStartupMigration(this.app);
     });
@@ -286,6 +289,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     // Don't keep onload pending: Obsidian finishes loading plugins before it signals layout readiness.
     void storageReady.then(async () => {
+      if (this.unloaded) return;
       await this.settingsService.initialize();
       if (this.unloaded) return;
       registerPieceLookSync(this, this.settingsService);
