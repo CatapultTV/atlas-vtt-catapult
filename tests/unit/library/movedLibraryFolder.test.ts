@@ -265,7 +265,7 @@ describe('the Atlas folder moved into another folder in Obsidian', () => {
 
     await moveInObsidian(device, ROOT, AWAY);
     await device.app.vault.adapter.rename(AWAY, ROOT);
-    const restarted = await restart(device, AWAY);
+    const restarted = await restart(device, ROOT);
 
     expect(await libraryOf(restarted)).toEqual(before);
   });
@@ -329,7 +329,7 @@ describe('the Atlas folder moved while Obsidian is closed', () => {
     const files = filesBelow(device, ROOT);
 
     await device.app.vault.adapter.rename(ROOT, AWAY);
-    const without = await restart(device);
+    const without = await restart(device, AWAY);
     expect(filesBelow(without, AWAY)).toEqual(files);
     expect(await libraryOf(without, AWAY)).toEqual(before);
     expect(without.folders.has(ROOT)).toBe(false);
