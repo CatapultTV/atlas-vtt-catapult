@@ -191,7 +191,8 @@ export default class AtlasVTTPlugin extends Plugin {
     // How large Atlas' controls are follows the pointer, in every window; sound starts with the first tap or key.
     registerPointerAttribute(this);
     // Register the settings tab before storage startup can pause, so recovery remains available.
-    const atlasSettingsSections: AtlasSettingSection[] = [storageSettingsSection(this.app)];
+    const atlasStorageSection = storageSettingsSection(this.app);
+    const atlasSettingsSections: AtlasSettingSection[] = [atlasStorageSection];
     this.addSettingTab(new AtlasSettingTab(this.app, this, () => atlasSettingsSections));
     registerTouchContextMenus(this);
     registerLastInput(this);
@@ -310,13 +311,14 @@ export default class AtlasVTTPlugin extends Plugin {
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
+    // Add the map cache row to the existing Storage group, rather than creating another heading.
+    atlasStorageSection.rows.push(...mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)).rows);
     atlasSettingsSections.push(
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
       diceSettingsSection(this.settingsService),
       soundSettingsSection(this.settingsService, soundDirector),
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
       mapsSettingsSection(this.settingsService),
-      mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
       optionalTabsSettingsSection(this.settingsService),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),

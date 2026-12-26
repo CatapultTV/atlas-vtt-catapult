@@ -2,12 +2,13 @@ import type { App } from 'obsidian';
 import { showNotice } from '../ui/notice';
 import { configureAtlasStoragePath } from '../atlasStorageInit';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { t } from '../i18n';
 import type { AtlasSettingSection } from './settingSections';
 
 /** The vault location of Atlas' storage folder, configured through Obsidian's plugin settings. */
 export function storageSettingsSection(app: App): AtlasSettingSection {
   return {
-    heading: 'Storage',
+    heading: t('settings.storage.heading'),
     rows: [{
       name: 'Atlas Storage Path',
       desc: 'Vault path to the folder named "atlas-vtt". Changing this does not move existing files. If the folder is missing, Atlas will ask whether to recreate it or wait.',
