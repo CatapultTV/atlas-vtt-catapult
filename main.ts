@@ -190,6 +190,8 @@ export default class AtlasVTTPlugin extends Plugin {
     registerPageListenerRelease(this);
     // How large Atlas' controls are follows the pointer, in every window; sound starts with the first tap or key.
     registerPointerAttribute(this);
+    // Register storage recovery before startup can pause while waiting for a missing folder.
+    this.addSettingTab(new AtlasStorageSettingTab(this.app, this));
     registerTouchContextMenus(this);
     registerLastInput(this);
     registerAudioUnlock(this);
@@ -307,7 +309,6 @@ export default class AtlasVTTPlugin extends Plugin {
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
-    this.addSettingTab(new AtlasStorageSettingTab(this.app, this));
     this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
       diceSettingsSection(this.settingsService),
