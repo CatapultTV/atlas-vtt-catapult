@@ -45,7 +45,7 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
   const state = stateFor(appInstance);
   const remembered: unknown = appInstance.loadLocalStorage?.(STORAGE_PATH_KEY);
   const hasConfiguredPath = typeof remembered === 'string' && remembered.trim().length > 0;
-  const selectedPath = hasConfiguredPath ? remembered.trim().replace(/^\\/+|\\/+$/g, '') : 'atlas-vtt';
+  const selectedPath = hasConfiguredPath ? remembered.trim().replace(/^\/+|\/+$/g, '') : 'atlas-vtt';
   setAtlasStoragePath(selectedPath);
   addAtlasStoragePathAliases(storagePathHistory(appInstance).filter((path) => path !== selectedPath && !appInstance.vault.getFolderByPath(path)));
   rememberStoragePath(appInstance, selectedPath);
@@ -78,7 +78,7 @@ export function updateAtlasStoragePath(appInstance: App, path: string): void {
 
 /** Change the configured location from Obsidian's plugin settings. Missing folders require an explicit choice. */
 export async function configureAtlasStoragePath(appInstance: App, path: string): Promise<void> {
-  const normalized = path.trim().replace(/^\\/+|\\/+$/g, '');
+  const normalized = path.trim().replace(/^\/+|\/+$/g, '');
   if (!normalized || normalized.split('/').at(-1) !== 'atlas-vtt') throw new Error('The storage folder path must end with "atlas-vtt".');
   const folder = appInstance.vault.getFolderByPath(normalized);
   setAtlasStoragePath(normalized);
