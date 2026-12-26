@@ -44,8 +44,6 @@ import { presentedSceneOf, type PresentedSceneSource } from './src/app/services/
 import { AssetService } from './src/app/services/AssetService';
 import { SettingsService } from './src/app/services/SettingsService';
 import { addStarterTokens } from './src/app/services/starterTokens';
-import { migratePlayerResourceVisibility } from './src/app/resources/playerVisibilityMigration';
-import { storeLegacyCollectionResources } from './src/app/services/collectionScenes';
 import type { WidgetSyncService } from './src/app/services/WidgetSyncService';
 import { AtlasSettingTab } from './src/app/settings/AtlasSettingTab';
 import { changelogSettingsSection } from './src/app/settings/changelogSettingsSection';
@@ -119,6 +117,7 @@ import { AtlasErrorLog } from './src/app/support/errorLog';
 import { IssueReporter } from './src/app/support/IssueReporter';
 import { TabletDiagnosticsModal } from './src/app/support/tablet/TabletDiagnosticsModal';
 import { runInBackground } from './src/app/utils/backgroundTask';
+import { carryOverTokenBars } from './src/app/plugin/legacyTokenBarMigration';
 import { TesseraDecoderClient } from './src/app/pixi/mosaicCanvas/TesseraDecoderClient';
 import { ScenePrebuildClient } from './src/app/pixi/lighting/prebuild/ScenePrebuildClient';
 import { MapProcessing } from './src/app/pixi/mosaicCanvas/mapProcessing';
@@ -345,23 +344,11 @@ export default class AtlasVTTPlugin extends Plugin {
       warnOfPartUpdate(this.manifest.version);
       runInBackground(existingInstallation.then((existing) => { if (!this.unloaded) startFirstRun(this, this.settingsService, existing, () => this.changelogService?.showUpdates()); }), 'Welcoming the GM');
       runInBackground(addStarterTokens(this.app, AssetService.getInstance(this.app), this.settingsService), 'Adding the starter tokens');
-      runInBackground(this.carryOverTokenBars(), 'Carrying over the token bar settings');
+      runInBackground(carryOverTokenBars(this.app, this.settingsService), 'Carrying over the token bar settings');
       runInBackground(migrateLegacySnapshots(this.app, AssetService.getInstance(this.app)), 'Moving scene snapshots into their collections');
     });
   }
 
-  /**
-   * Once per collection and vault: the HP and secondary bars of collections saved before
-   * resources existed become their resources, and what the old player-window switches
-   * showed becomes "visible to players" on them.
-   */
-  private async carryOverTokenBars(): Promise<void> {
-    await this.settingsService.initialize();
-    const assets = AssetService.getInstance(this.app);
-    await assets.initialize();
-    await storeLegacyCollectionResources(this.app);
-    await migratePlayerResourceVisibility(this.settingsService, assets);
-  }
 
   /** Every cleanup runs on unload, even after another one failed (see `guardedCleanup`). */
   override register(cleanup: () => unknown): void {
