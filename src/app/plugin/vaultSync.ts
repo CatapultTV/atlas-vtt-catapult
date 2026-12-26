@@ -37,13 +37,13 @@ function filesOfMovedFolders(app: App, folderMoves: readonly PathMove[]): PathMo
  * rename as a safety net, leads to a check of the index against the vault once
  * the vault is quiet, which also recognises moves made outside Obsidian.
  */
-export function registerVaultSync(plugin: Plugin, storageReady: Promise<void> = Promise.resolve()): void {
+export function registerVaultSync(plugin: Plugin, storagePathReady: Promise<unknown> = Promise.resolve()): void {
   const { app } = plugin;
   const assets = AssetService.getInstance(app);
   const fileReferences = new FileReferenceService(app);
   const sceneThumbnails = new MapThumbnailService(app);
   // Storage path resolution must finish before any vault-sync path initializes assets.
-  const initializeAssets = (): Promise<void> => storageReady.then(() => assets.initialize());
+  const initializeAssets = (): Promise<void> => storagePathReady.then(() => assets.initialize());
 
   /** Moves that reach the rest of the vault's references; one pass for every file of a renamed folder. */
   let pendingMoves: PathMove[] = [];

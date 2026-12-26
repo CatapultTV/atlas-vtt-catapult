@@ -56,9 +56,9 @@ describe('the presented scene when a map is deleted', () => {
     expect(initialize).not.toHaveBeenCalled();
 
     finishStorageSetup();
-    await vi.waitFor(() => expect(initialize).toHaveBeenCalledOnce());
+    await storageReady;
+    expect(initialize).toHaveBeenCalledOnce();
   });
-
 
   it('is presented no longer once its map is gone, so a scene made later at its path is not shown to players unasked', async () => {
     const { vault } = await presentingCave();
