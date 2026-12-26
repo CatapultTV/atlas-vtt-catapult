@@ -150,16 +150,6 @@ export function registerVaultSync(plugin: Plugin): void {
         if (oldPath !== file.path && file instanceof TFolder && file.name === 'atlas-vtt') {
           runInBackground(assets.initialize(), 'Initializing the moved Atlas storage folder');
         }
-      } else if (file instanceof TFolder && file.name === 'atlas-vtt' && oldPath !== ATLAS_VTT_DIR && !app.vault.getFolderByPath(ATLAS_VTT_DIR)) {
-        const previousPath = ATLAS_VTT_DIR;
-        setAtlasStorageMoveInProgress(true);
-        updateAtlasStoragePath(app, file.path);
-        libraryFolder.reset(file.path);
-        pendingStorageMove = { from: previousPath, to: file.path };
-        getLoadedAtlasView(app)?.handleFolderRenamed(previousPath, file.path, false, true);
-        scheduleCheck();
-        runInBackground(assets.initialize(), 'Following the restored Atlas storage folder');
-        return;
       } else if (file instanceof TFolder) {
         // The open map first, so its next autosave cannot write the old folder back.
         getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path);
@@ -203,17 +193,6 @@ export function registerVaultSync(plugin: Plugin): void {
     runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
-        if (file instanceof TFolder && file.name === 'atlas-vtt' && (file.path === ATLAS_VTT_DIR || !app.vault.getFolderByPath(ATLAS_VTT_DIR))) {
-          const oldPath = ATLAS_VTT_DIR;
-          setAtlasStorageMoveInProgress(true);
-          updateAtlasStoragePath(app, file.path);
-          libraryFolder.reset(file.path);
-          assets.followStorageFolderMove();
-          pendingStorageMove = { from: oldPath, to: file.path };
-          getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, false, true);
-          scheduleCheck();
-          runInBackground(assets.initialize(), 'Initializing the recreated Atlas storage folder');
-        }
         if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
       })
     );

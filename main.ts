@@ -9,6 +9,7 @@ import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
 import { initializeAtlasStorage, resolveAtlasStoragePath } from './src/app/atlasStorageInit';
+import { AtlasStorageSettingTab } from './src/app/settings/AtlasStorageSettingTab';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -306,6 +307,7 @@ export default class AtlasVTTPlugin extends Plugin {
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
+    this.addSettingTab(new AtlasStorageSettingTab(this.app, this));
     this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
       diceSettingsSection(this.settingsService),
