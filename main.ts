@@ -256,7 +256,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     // Before the views: a restored map may start Atlas's first check of the vault,
     // whose folder renames reach map files only through these vault events.
-    registerVaultSync(this);
+    registerVaultSync(this, storageReady);
     registerObsidianSyncNotice(this);
     registerDiceStageRelease(this);
     applyDiceBudgets();

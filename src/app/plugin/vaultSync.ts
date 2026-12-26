@@ -37,11 +37,13 @@ function filesOfMovedFolders(app: App, folderMoves: readonly PathMove[]): PathMo
  * rename as a safety net, leads to a check of the index against the vault once
  * the vault is quiet, which also recognises moves made outside Obsidian.
  */
-export function registerVaultSync(plugin: Plugin): void {
+export function registerVaultSync(plugin: Plugin, storageReady: Promise<void> = Promise.resolve()): void {
   const { app } = plugin;
   const assets = AssetService.getInstance(app);
   const fileReferences = new FileReferenceService(app);
   const sceneThumbnails = new MapThumbnailService(app);
+  // Storage path resolution must finish before any vault-sync path initializes assets.
+  const initializeAssets = (): Promise<void> => storageReady.then(() => assets.initialize());
 
   /** Moves that reach the rest of the vault's references; one pass for every file of a renamed folder. */
   let pendingMoves: PathMove[] = [];
@@ -70,7 +72,7 @@ export function registerVaultSync(plugin: Plugin): void {
     const maps = [...deletedMaps];
     deleted.clear();
     deletedMaps.clear();
-    await assets.initialize();
+    await initializeAssets();
     const result = await assets.reconcileWithVault(seen);
     const moved = new Set([...result.fileMoves, ...filesOfMovedFolders(app, result.folderMoves)].map(({ from }) => from));
     for (const map of maps) {
@@ -86,7 +88,7 @@ export function registerVaultSync(plugin: Plugin): void {
       if (storageMove) {
         // A root move is not a library edit. Its files and contents are unchanged;
         // rebasing the in-memory stamps avoids treating every file as deleted and copied.
-        await assets.initialize();
+        await initializeAssets();
         assets.followStorageFolderMove();
         deleted.clear();
         deletedMaps.clear();
@@ -148,7 +150,7 @@ export function registerVaultSync(plugin: Plugin): void {
           getLoadedAtlasView(app)?.handleFolderRenamed(oldPath, file.path, false, true);
         }
         if (oldPath !== file.path && file instanceof TFolder && file.name === 'atlas-vtt') {
-          runInBackground(assets.initialize(), 'Initializing the moved Atlas storage folder');
+          runInBackground(initializeAssets(), 'Initializing the moved Atlas storage folder');
         }
       } else if (file instanceof TFolder) {
         // The open map first, so its next autosave cannot write the old folder back.
@@ -190,7 +192,7 @@ export function registerVaultSync(plugin: Plugin): void {
   app.workspace.onLayoutReady(() => {
     // The first load checks the index against the vault, also when no map or asset manager opens.
     // A rebuilt scene takes its orphaned snapshots only once it has stood a while, which a later start finds.
-    runInBackground(assets.initialize().then(followScenesSnapshots), 'Checking Atlas files against the vault');
+    runInBackground(initializeAssets().then(followScenesSnapshots), 'Checking Atlas files against the vault');
     plugin.registerEvent(
       app.vault.on('create', (file) => {
         if (file.path.startsWith(`${ATLAS_VTT_DIR}/`) || isScenePath(file.path)) scheduleCheck();
