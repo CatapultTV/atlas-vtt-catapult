@@ -44,7 +44,8 @@ function stateFor(appInstance: App): StorageState {
 export function resolveAtlasStoragePath(appInstance: App): boolean {
   const state = stateFor(appInstance);
   const remembered: unknown = appInstance.loadLocalStorage?.(STORAGE_PATH_KEY);
-  const selectedPath = typeof remembered === 'string' && remembered.trim() ? remembered.trim().replace(/^\\/+|\\/+$/g, '') : 'atlas-vtt';
+  const hasConfiguredPath = typeof remembered === 'string' && remembered.trim().length > 0;
+  const selectedPath = hasConfiguredPath ? remembered.trim().replace(/^\\/+|\\/+$/g, '') : 'atlas-vtt';
   setAtlasStoragePath(selectedPath);
   addAtlasStoragePathAliases(storagePathHistory(appInstance).filter((path) => path !== selectedPath && !appInstance.vault.getFolderByPath(path)));
   rememberStoragePath(appInstance, selectedPath);
@@ -52,7 +53,7 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
   state.existingInstallation = true;
   state.missingStoragePrompted = false;
   appInstance.saveLocalStorage?.(STORAGE_PATH_KEY, selectedPath);
-  return Boolean(appInstance.vault.getFolderByPath(selectedPath));
+  return hasConfiguredPath || Boolean(appInstance.vault.getFolderByPath(selectedPath));
 }
 
 /** Store the app instance before storage services start. */
