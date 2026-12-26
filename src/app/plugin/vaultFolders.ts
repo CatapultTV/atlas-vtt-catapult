@@ -1,11 +1,22 @@
 import { App, TFolder, normalizePath } from 'obsidian';
+import { ensureAtlasStorageRoot } from '../atlasStorageInit';
+import { ATLAS_VTT_DIR, remapAtlasStoragePath } from '../services/assetPaths';
 
 /**
  * Returns the vault folder at `path`, creating it when missing.
  * Tolerates another writer creating the same folder concurrently.
  */
 export async function ensureFolder(app: App, path: string): Promise<TFolder> {
-  const normalizedPath = normalizePath(path);
+  let normalizedPath = normalizePath(remapAtlasStoragePath(path));
+  const existingAtRequestedPath = app.vault.getAbstractFileByPath(normalizedPath);
+  if (existingAtRequestedPath instanceof TFolder) return existingAtRequestedPath;
+  if (existingAtRequestedPath) throw new Error(`Path exists but is not a folder: ${normalizedPath}`);
+  const rootAtCall = ATLAS_VTT_DIR;
+  if (normalizedPath === rootAtCall || normalizedPath.startsWith(`${rootAtCall}/`)) {
+    const relative = normalizedPath.slice(rootAtCall.length);
+    const resolvedRoot = await ensureAtlasStorageRoot(app);
+    normalizedPath = normalizePath(resolvedRoot + relative);
+  }
 
   const existing = app.vault.getAbstractFileByPath(normalizedPath);
   if (existing instanceof TFolder) return existing;
@@ -68,6 +79,13 @@ export function isPathTaken(app: App, path: string): boolean {
  * exist, so many files in one folder check it only once.
  */
 export async function ensureAdapterFolder(app: App, path: string, known: Set<string> = new Set()): Promise<void> {
+  path = remapAtlasStoragePath(path);
+  const rootAtCall = ATLAS_VTT_DIR;
+  if (path === rootAtCall || path.startsWith(`${rootAtCall}/`)) {
+    const relative = path.slice(rootAtCall.length);
+    const resolvedRoot = await ensureAtlasStorageRoot(app);
+    path = normalizePath(resolvedRoot + relative);
+  }
   let current = '';
   for (const segment of path.split('/').filter(Boolean)) {
     current = current ? `${current}/${segment}` : segment;

@@ -5,7 +5,7 @@ import { SceneSnapshotService } from './SceneSnapshotService';
 import { snapshotStorageFor } from './snapshotStorage';
 import { collectionSnapshotsFolder, isSnapshotJsonPath, legacySnapshotFolderFor, parentFolderOf, sceneSnapshotFolder } from './snapshotPaths';
 import { removeEmptyHiddenFolders } from '../utils/hiddenVaultFiles';
-import { COLLECTIONS_DIR } from '../services/assetPaths';
+import { COLLECTIONS_DIR, remapAtlasStoragePath } from '../services/assetPaths';
 import { ensureAdapterFolder, ensureFolder } from '../plugin/vaultFolders';
 import { copyId, originalOfCopy } from '../services/library/recordHolders';
 import { defaultJsonPath } from '../services/vault-sync/assetFiles';
@@ -17,7 +17,7 @@ export const snapshotFolderOf = (scene: SceneKey): string => sceneSnapshotFolder
 
 /** The scene record whose map is the file at `mapPath`, or null when the map belongs to no scene. */
 export async function sceneOfMap(assets: AssetService, mapPath: string): Promise<SceneAsset | null> {
-  return (await assets.getAssets(undefined, 'scene')).find((scene) => scene.data?.mapPath === mapPath) ?? null;
+  return (await assets.getAssets(undefined, 'scene')).find((scene) => scene.data?.mapPath && remapAtlasStoragePath(scene.data.mapPath) === mapPath) ?? null;
 }
 
 /**
@@ -27,6 +27,7 @@ export async function sceneOfMap(assets: AssetService, mapPath: string): Promise
  * map kept them before, in the hidden folder beside it, on this device only.
  */
 export async function snapshotFolderForMap(assets: AssetService, mapPath: string): Promise<string> {
+  mapPath = remapAtlasStoragePath(mapPath);
   const scene = await sceneOfMap(assets, mapPath);
   return scene ? snapshotFolderOf(scene) : legacySnapshotFolderFor(mapPath);
 }
@@ -34,11 +35,13 @@ export async function snapshotFolderForMap(assets: AssetService, mapPath: string
 /** A map that belongs to no scene keeps its snapshots beside it; they follow it when it is renamed or moved. */
 export async function followLegacySnapshots(app: App, from: string, to: string): Promise<void> {
   const { adapter } = app.vault;
-  const [source, target] = [legacySnapshotFolderFor(from), legacySnapshotFolderFor(to)];
+  const [source, target] = [remapAtlasStoragePath(legacySnapshotFolderFor(from)), remapAtlasStoragePath(legacySnapshotFolderFor(to))];
   if (source === target || !(await adapter.exists(source)) || await adapter.exists(target)) return;
   await ensureAdapterFolder(app, parentFolderOf(target));
-  await adapter.rename(source, target);
-  await removeEmptyHiddenFolders(app, parentFolderOf(source), parentFolderOf(parentFolderOf(source)));
+  const resolvedSource = remapAtlasStoragePath(source);
+  const resolvedTarget = remapAtlasStoragePath(target);
+  await adapter.rename(resolvedSource, resolvedTarget);
+  await removeEmptyHiddenFolders(app, parentFolderOf(resolvedSource), parentFolderOf(parentFolderOf(resolvedSource)));
 }
 
 /** Moves a deleted scene's snapshots to the trash. */
@@ -60,8 +63,8 @@ export async function trashSceneSnapshots(app: App, scene: SceneKey): Promise<vo
 export async function followSceneSnapshots(app: App, scenes: readonly SceneKey[]): Promise<void> {
   const collections = (app.vault.getFolderByPath(COLLECTIONS_DIR)?.children ?? []).filter((child) => child instanceof TFolder);
   const moveTo = async (folder: TFolder, target: string): Promise<void> => {
-    await ensureFolder(app, parentFolderOf(target));
-    await app.fileManager.renameFile(folder, target);
+    const parent = await ensureFolder(app, parentFolderOf(target));
+    await app.fileManager.renameFile(folder, `${parent.path}/${target.slice(target.lastIndexOf('/') + 1)}`);
   };
   for (const scene of scenes) {
     const target = snapshotFolderOf(scene);
@@ -87,7 +90,7 @@ export async function followSceneSnapshots(app: App, scenes: readonly SceneKey[]
 
 /** Moves a scene's snapshot folder to the trash once nothing is left in it. */
 export async function trashEmptySnapshotFolder(app: App, folderPath: string): Promise<void> {
-  const folder = app.vault.getFolderByPath(folderPath);
+  const folder = app.vault.getFolderByPath(remapAtlasStoragePath(folderPath));
   if (folder && folder.children.length === 0) await trashVaultItem(app, folder);
 }
 

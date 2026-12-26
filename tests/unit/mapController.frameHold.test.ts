@@ -21,6 +21,8 @@ vi.mock('../../src/app/pixi/mosaicCanvas/MosaicCanvas', () => ({
 }));
 
 import { MapController } from '../../src/app/MapController';
+import { mapImageSourceFor } from '../../src/app/MapLoader';
+import { setAtlasStorageMoveInProgress } from '../../src/app/services/assetPaths';
 
 /** A view whose app is stopped, as `bindMapLoadingFrameHold` stops it while a load holds the last frame. */
 function heldView(): Parameters<typeof MapController.loadAndDisplay>[1] {
@@ -48,5 +50,32 @@ describe('MapController: the map image while a load holds the frame', () => {
 
     (view.getAppInstance().ticker as { started: boolean }).started = true;
     expect(deps.drawAtOnce?.()).toBe(false);
+  });
+});
+
+
+describe('MapController: background updates during an Atlas storage move', () => {
+  it('waits for the settled map reload instead of resolving a background mid-move', () => {
+    let onBackgroundChange: ((background: string | null) => void) | undefined;
+    const state = { mapLoaded: true, isMapLoading: false, background: 'old/atlas-vtt/assets/map.webp', levels: [], grid: { size: 70 } };
+    const store = {
+      getState: () => state,
+      subscribe: (_selector: unknown, listener: (background: string | null) => void) => {
+        onBackgroundChange = listener;
+        return () => undefined;
+      },
+    };
+    const mapImage = { load: vi.fn().mockResolvedValue(undefined), mapStretch: null, setStretch: vi.fn() };
+
+    vi.mocked(mapImageSourceFor).mockClear();
+    setAtlasStorageMoveInProgress(true);
+    try {
+      MapController.followBackground({} as App, store as never, mapImage as never);
+      onBackgroundChange?.('new/atlas-vtt/assets/map.webp');
+      expect(mapImageSourceFor).not.toHaveBeenCalled();
+      expect(mapImage.load).not.toHaveBeenCalled();
+    } finally {
+      setAtlasStorageMoveInProgress(false);
+    }
   });
 });

@@ -8,7 +8,8 @@ import { LocalPlayerView, LOCAL_PLAYER_VIEW_TYPE } from './src/app/local-player-
 import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
-import { initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { initializeAtlasStorage, resolveAtlasStoragePath } from './src/app/atlasStorageInit';
+import { storageSettingsSection } from './src/app/settings/storageSettingsSection';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -43,8 +44,6 @@ import { presentedSceneOf, type PresentedSceneSource } from './src/app/services/
 import { AssetService } from './src/app/services/AssetService';
 import { SettingsService } from './src/app/services/SettingsService';
 import { addStarterTokens } from './src/app/services/starterTokens';
-import { migratePlayerResourceVisibility } from './src/app/resources/playerVisibilityMigration';
-import { storeLegacyCollectionResources } from './src/app/services/collectionScenes';
 import type { WidgetSyncService } from './src/app/services/WidgetSyncService';
 import { AtlasSettingTab } from './src/app/settings/AtlasSettingTab';
 import { changelogSettingsSection } from './src/app/settings/changelogSettingsSection';
@@ -68,6 +67,7 @@ import { registerOverlayScrollbars } from './src/app/plugin/overlayScrollbars';
 import { registerPageListenerRelease } from './src/app/plugin/pageListenerRelease';
 import { releasePortalHosts } from './src/app/host/portalHost';
 import { supportSettingsSection } from './src/app/settings/supportSettingsSection';
+import type { AtlasSettingSection } from './src/app/settings/settingSections';
 import { registerAtlasLeafSync } from './src/app/plugin/atlasLeaves';
 import { EXTENSION_ATLASMAP } from './src/app/utils/sceneFiles';
 import { registerColorSwatchIcons } from './src/app/plugin/colorSwatchIcons';
@@ -118,6 +118,7 @@ import { AtlasErrorLog } from './src/app/support/errorLog';
 import { IssueReporter } from './src/app/support/IssueReporter';
 import { TabletDiagnosticsModal } from './src/app/support/tablet/TabletDiagnosticsModal';
 import { runInBackground } from './src/app/utils/backgroundTask';
+import { carryOverTokenBars } from './src/app/plugin/legacyTokenBarMigration';
 import { TesseraDecoderClient } from './src/app/pixi/mosaicCanvas/TesseraDecoderClient';
 import { ScenePrebuildClient } from './src/app/pixi/lighting/prebuild/ScenePrebuildClient';
 import { MapProcessing } from './src/app/pixi/mosaicCanvas/mapProcessing';
@@ -189,6 +190,9 @@ export default class AtlasVTTPlugin extends Plugin {
     registerPageListenerRelease(this);
     // How large Atlas' controls are follows the pointer, in every window; sound starts with the first tap or key.
     registerPointerAttribute(this);
+    // Register the settings tab before storage startup can pause, so recovery remains available.
+    const atlasSettingsSections: AtlasSettingSection[] = [storageSettingsSection(this.app)];
+    this.addSettingTab(new AtlasSettingTab(this.app, this, () => atlasSettingsSections));
     registerTouchContextMenus(this);
     registerLastInput(this);
     registerAudioUnlock(this);
@@ -205,7 +209,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.addCommand({ id: 'tablet-diagnostics', name: t('tabletDiag.command'), callback: () => new TabletDiagnosticsModal(this.app, this.manifest).open() });
 
     // Capture this before migrations/services can create Atlas's storage folder.
-    const existingInstallation = this.app.vault.adapter.exists('atlas-vtt');
+    const existingInstallation = Promise.resolve(resolveAtlasStoragePath(this.app));
     const storageReady = existingInstallation.then(async () => {
       await initializeAtlasStorage(this.app);
       await runStartupMigration(this.app);
@@ -306,7 +310,7 @@ export default class AtlasVTTPlugin extends Plugin {
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
-    this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
+    atlasSettingsSections.push(
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
       diceSettingsSection(this.settingsService),
       soundSettingsSection(this.settingsService, soundDirector),
@@ -321,7 +325,7 @@ export default class AtlasVTTPlugin extends Plugin {
       ...onlinePlay.settingsSections(),
       ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
       supportSettingsSection(issueReporter),
-    ]));
+    );
     this.registerEditorSuggest(new HeaderAutocompleteSuggest(this.app));
     registerAtlasLinks(this);
     registerAtlasLeafSync(this);
@@ -342,23 +346,11 @@ export default class AtlasVTTPlugin extends Plugin {
       warnOfPartUpdate(this.manifest.version);
       runInBackground(existingInstallation.then((existing) => { if (!this.unloaded) startFirstRun(this, this.settingsService, existing, () => this.changelogService?.showUpdates()); }), 'Welcoming the GM');
       runInBackground(addStarterTokens(this.app, AssetService.getInstance(this.app), this.settingsService), 'Adding the starter tokens');
-      runInBackground(this.carryOverTokenBars(), 'Carrying over the token bar settings');
+      runInBackground(carryOverTokenBars(this.app, this.settingsService), 'Carrying over the token bar settings');
       runInBackground(migrateLegacySnapshots(this.app, AssetService.getInstance(this.app)), 'Moving scene snapshots into their collections');
     });
   }
 
-  /**
-   * Once per collection and vault: the HP and secondary bars of collections saved before
-   * resources existed become their resources, and what the old player-window switches
-   * showed becomes "visible to players" on them.
-   */
-  private async carryOverTokenBars(): Promise<void> {
-    await this.settingsService.initialize();
-    const assets = AssetService.getInstance(this.app);
-    await assets.initialize();
-    await storeLegacyCollectionResources(this.app);
-    await migratePlayerResourceVisibility(this.settingsService, assets);
-  }
 
   /** Every cleanup runs on unload, even after another one failed (see `guardedCleanup`). */
   override register(cleanup: () => unknown): void {

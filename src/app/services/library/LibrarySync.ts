@@ -8,6 +8,7 @@ import { LibraryWriter, type SaveKind } from './libraryWriter';
 import { LIBRARY_FILE_FORMAT } from './collectionFile';
 import { assetKey, collectionIdentity, COPY_SETTLE_MS, copyKey, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
+import { remapAtlasStoragePath } from '../assetPaths';
 import { collectionFilePath, LEGACY_INDEX_FILE, recordFilePath } from './libraryPaths';
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { RECORD_FORMAT, serializeRecord } from './recordFile';
@@ -34,6 +35,8 @@ export class LibrarySync {
   private filesRead = false;
   /** Whether the last save wrote every library file it owed. */
   private filesWritten = false;
+  /** A restored cache had vault-path keys rebased after the storage folder moved. */
+  private restoredPathsRebased = false;
   /** Whether the GM was told that a save Atlas made by itself could not write library files; once until a save writes them all. */
   private toldUnwritten = false;
   /** When this device first saw each file that looks like a copy and is not taken in yet. */
@@ -50,7 +53,18 @@ export class LibrarySync {
 
   /** Takes the bookkeeping stored with a loaded index. */
   restore(state: LibraryState): void {
-    this.state = state;
+    // The bookkeeping travels with the folder, but its keys are vault paths.
+    // Rebase them before comparing the moved files with their last-known stamps.
+    const entries = Object.entries(state.files);
+    this.restoredPathsRebased ||= entries.some(([path]) => remapAtlasStoragePath(path) !== path);
+    this.state = {
+      files: Object.fromEntries(entries.map(([path, stamp]) => [remapAtlasStoragePath(path), stamp])),
+      derived: state.derived,
+    };
+    // A path rebase alone is not a library edit. Keep normal write obligations
+    // until read() confirms that the only differences are refreshed file stamps.
+    this.filesWritten = false;
+    this.copySince.clear();
     this.memo = new LibraryFileMemo();
   }
 
@@ -109,6 +123,15 @@ export class LibrarySync {
     this.stampsLost = false;
     for (const path of this.copySince.keys()) if (this.state.files[path] || !this.app.vault.getFileByPath(path)) this.copySince.delete(path);
     this.filesRead = true;
+    if (this.restoredPathsRebased) {
+      const onlyStampChanges = changes.records.length === 0
+        && changes.payloads.length === 0
+        && changes.collections.length === 0
+        && changes.library === null
+        && changes.removed.length === 0;
+      if (onlyStampChanges) this.filesWritten = true;
+      this.restoredPathsRebased = false;
+    }
     if (result.duplicates.length > 0) {
       console.warn('[Atlas library] These files hold a record another file already holds (copies a sync tool made on a conflict) and were left alone:', result.duplicates);
     }
