@@ -13,6 +13,7 @@ interface StorageState {
   resolveWaitingForStorage: ((path: string) => void) | null;
   cleanupStorageWait: (() => void) | null;
   ensuringStorageRoot: Promise<string> | null;
+  workspaceLayoutReady: boolean;
 }
 
 const states = new WeakMap<App, StorageState>();
@@ -39,6 +40,7 @@ function stateFor(appInstance: App): StorageState {
       resolveWaitingForStorage: null,
       cleanupStorageWait: null,
       ensuringStorageRoot: null,
+      workspaceLayoutReady: false,
     };
     states.set(appInstance, state);
   }
@@ -63,7 +65,10 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
 
 /** Wait until Obsidian has restored the workspace before inspecting vault storage. */
 export function waitForWorkspaceLayout(appInstance: App): Promise<void> {
-  return new Promise((resolve) => appInstance.workspace.onLayoutReady(resolve));
+  return new Promise((resolve) => appInstance.workspace.onLayoutReady(() => {
+    stateFor(appInstance).workspaceLayoutReady = true;
+    resolve();
+  }));
 }
 
 /** Store the app instance before storage services start. */
@@ -122,12 +127,32 @@ export function ensureAtlasStorageRoot(appInstance: App): Promise<string> {
 }
 
 async function ensureAtlasStorageRootOnce(appInstance: App, state: StorageState): Promise<string> {
-  if (appInstance.vault.getFolderByPath(ATLAS_VTT_DIR)) {
+  const folder = appInstance.vault.getFolderByPath(ATLAS_VTT_DIR);
+  if (folder) {
     state.missingStoragePrompted = false;
     return ATLAS_VTT_DIR;
   }
+  console.warn('[Atlas storage diagnostic] Configured storage folder was not found.', {
+    path: ATLAS_VTT_DIR,
+    workspaceLayoutReady: state.workspaceLayoutReady,
+    checkedAt: new Date().toISOString(),
+    folderCount: appInstance.vault.getAllFolders?.().length,
+  });
+  await Promise.resolve();
+  const folderAfterMicrotask = appInstance.vault.getFolderByPath(ATLAS_VTT_DIR);
+  console.warn('[Atlas storage diagnostic] Immediate recheck after microtask.', {
+    path: ATLAS_VTT_DIR,
+    found: Boolean(folderAfterMicrotask),
+    workspaceLayoutReady: state.workspaceLayoutReady,
+    checkedAt: new Date().toISOString(),
+  });
   if (!state.missingStoragePrompted) {
     state.missingStoragePrompted = true;
+    console.warn('[Atlas storage diagnostic] Opening missing-folder prompt.', {
+      path: ATLAS_VTT_DIR,
+      workspaceLayoutReady: state.workspaceLayoutReady,
+      checkedAt: new Date().toISOString(),
+    });
     const { askToRecreateAtlasStorage } = await import('./ui/missingAtlasStorageModal');
     const recreate = await askToRecreateAtlasStorage(appInstance, ATLAS_VTT_DIR);
     if (appInstance.vault.getFolderByPath(ATLAS_VTT_DIR)) return ATLAS_VTT_DIR;
