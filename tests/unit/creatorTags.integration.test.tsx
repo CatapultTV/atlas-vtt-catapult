@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TFolder, type TAbstractFile } from 'obsidian';
 import { AssetService } from '../../src/app/services/AssetService';
+import { resolveAtlasStoragePath } from '../../src/app/atlasStorageInit';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
 import CreateSceneModal from '../../src/app/packages/components/asset-manager/CreateSceneModal';
@@ -42,6 +43,7 @@ const app = {
 };
 
 beforeEach(() => {
+  resolveAtlasStoragePath(app as any);
   vi.clearAllMocks();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   URL.createObjectURL = vi.fn(() => 'blob:art');
@@ -54,21 +56,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const chosen = (): string[] => [...document.querySelectorAll('.atlas-token-creator__chip')].map((chip) => chip.textContent);
-
 function mount(child: React.ReactNode) {
   render(<AtlasUIContext.Provider value={{ app } as any}>{child}</AtlasUIContext.Provider>);
 }
 
 async function selectAndCreateTags(group: 'tokens' | 'maps') {
-  fireEvent.keyDown(await screen.findByRole('button', { name: 'Add tags' }), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('option', { name: 'Existing' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Existing' }));
   expect(service.getCollectionTags).toHaveBeenCalledWith('default', group);
-  expect(screen.queryByRole('option', { name: 'Deleted' })).toBeNull();
-  const input = screen.getByRole('combobox', { name: 'Search or create tags' });
+  expect(screen.queryByRole('button', { name: 'Deleted' })).toBeNull();
+  const input = screen.getByRole('textbox', { name: 'Search or create tags' });
   fireEvent.change(input, { target: { value: 'New tag' } });
   fireEvent.keyDown(input, { key: 'Enter' });
-  await waitFor(() => expect(chosen()).toEqual(['Existing', 'New tag']));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'New tag' }).getAttribute('aria-pressed')).toBe('true'));
   expect(service.createTag).toHaveBeenCalledWith('default', group, 'New tag');
 }
 
@@ -94,7 +93,7 @@ it('prefills and persists map tags when creating a scene from a tagged map', asy
   mount(<CreateSceneModal isOpen onClose={() => {}} onSceneCreated={() => {}}
     selectedCollection="default" assetService={service as unknown as AssetService}
     backgroundPath="atlas-vtt/assets/cave.webp" defaultName="Cave" defaultTags={['Existing']} />);
-  await waitFor(() => expect(chosen()).toEqual(['Existing']));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Existing' }).getAttribute('aria-pressed')).toBe('true'));
   fireEvent.click(screen.getByRole('button', { name: 'Create scene' }));
   await waitFor(() => expect(service.addAsset).toHaveBeenCalledWith(expect.objectContaining({
     type: 'scene',
@@ -112,7 +111,7 @@ it.each([
   const folder = new TFolder(folderPath);
   // The vault index uses the stored spelling, even on a case-insensitive disk.
   app.vault.getAbstractFileByPath.mockImplementation((path: string) => path === folderPath ? folder : null);
-  app.vault.getFolderByPath.mockImplementation((path: string) => path === folderPath ? folder : null);
+  app.vault.getFolderByPath.mockImplementation((path: string) => path === folderPath ? folder : path === 'atlas-vtt' ? new TFolder(path) : null);
   app.vault.createFolder.mockImplementation(async () => { throw new Error('Folder already exists.'); });
   const onSceneCreated = vi.fn();
   mount(<CreateSceneModal isOpen onClose={() => {}} onSceneCreated={onSceneCreated}

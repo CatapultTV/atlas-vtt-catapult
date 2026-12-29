@@ -40,6 +40,26 @@ afterEach(() => {
 });
 
 describe('the presented scene when a map is deleted', () => {
+  it('waits for storage path setup before the initial vault check', async () => {
+    const vault = createInMemoryApp({ files: { [CAVE]: MAP } });
+    AssetService.resetInstance();
+    const assets = AssetService.getInstance(vault.app);
+    const initialize = vi.spyOn(assets, 'initialize');
+    let finishStorageSetup!: () => void;
+    const storageReady = new Promise<void>((resolve) => { finishStorageSetup = resolve; });
+
+    registerVaultSync(
+      { app: vault.app, register: vi.fn(), registerEvent: vi.fn() } as unknown as Plugin,
+      storageReady,
+    );
+
+    expect(initialize).not.toHaveBeenCalled();
+
+    finishStorageSetup();
+    await storageReady;
+    expect(initialize).toHaveBeenCalledOnce();
+  });
+
   it('is presented no longer once its map is gone, so a scene made later at its path is not shown to players unasked', async () => {
     const { vault } = await presentingCave();
     deleted(vault, CAVE);

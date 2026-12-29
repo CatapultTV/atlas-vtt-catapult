@@ -1,11 +1,11 @@
 import { App } from 'obsidian';
 import { DataFileMigration } from '../utils/dataFileMigration';
+import { ATLAS_VTT_DIR } from '../services/assetPaths';
 import { LIBRARY_FILE } from '../services/library/libraryPaths';
 
-// `.atlas-data` is a dot folder, which the Vault API does not index, hence the adapter.
-const MIGRATION_FLAG_PATH = 'atlas-vtt/.atlas-data/migration-completed.json';
-const LEGACY_SETTINGS_PATH = 'atlas-vtt/settings.json';
-const MIGRATED_SETTINGS_PATH = 'atlas-vtt/.atlas-data/settings.json';
+const migrationFlagPath = (): string => `${ATLAS_VTT_DIR}/.atlas-data/migration-completed.json`;
+const legacySettingsPath = (): string => `${ATLAS_VTT_DIR}/settings.json`;
+const migratedSettingsPath = (): string => `${ATLAS_VTT_DIR}/.atlas-data/settings.json`;
 
 /**
  * A flag without migrated settings means an earlier migration was interrupted;
@@ -13,31 +13,28 @@ const MIGRATED_SETTINGS_PATH = 'atlas-vtt/.atlas-data/settings.json';
  */
 async function clearStaleMigrationFlag(app: App): Promise<void> {
   const { adapter } = app.vault;
-  if (!(await adapter.exists(MIGRATION_FLAG_PATH))) return;
+  if (!(await adapter.exists(migrationFlagPath()))) return;
 
-  const migratedSettingsExist = await adapter.exists(MIGRATED_SETTINGS_PATH);
-  const legacySettingsExist = await adapter.exists(LEGACY_SETTINGS_PATH);
+  const migratedSettingsExist = await adapter.exists(migratedSettingsPath());
+  const legacySettingsExist = await adapter.exists(legacySettingsPath());
   if (migratedSettingsExist || !legacySettingsExist) return;
 
   try {
-    await adapter.remove(MIGRATION_FLAG_PATH);
+    await adapter.remove(migrationFlagPath());
   } catch (error) {
     console.error('[Atlas] Failed to remove stale migration flag:', error);
   }
 }
 
 /**
- * Moves plugin data files from their legacy locations into `atlas-vtt/.atlas-data`.
- * A vault whose library is in its files was set up by this version: a device
- * joining it (sync carries no `.atlas-data`, so no flag either) must not hide
- * synced files, which sync would then delete on every other device.
+ * Moves Atlas-owned data files from their legacy locations into the storage
+ * folder's hidden data directory. A vault whose library is in its files was
+ * set up by this version, so its synced files must not be hidden.
  */
 export async function runStartupMigration(app: App): Promise<void> {
   if (await app.vault.adapter.exists(LIBRARY_FILE)) return;
   await clearStaleMigrationFlag(app);
 
   const migration = new DataFileMigration(app);
-  if (await migration.needsMigration()) {
-    await migration.migrate();
-  }
+  if (await migration.needsMigration()) await migration.migrate();
 }

@@ -56,6 +56,7 @@ import { gmScreen } from './gmScreen';
 import { palette } from './palette';
 import { picker } from './picker';
 import { settings } from './settings';
+import { storage } from './storage';
 import { snapshots } from './snapshots';
 import { levels } from './levels';
 import { measure } from './measure';
@@ -188,6 +189,7 @@ export const en = {
   ...palette,
   ...picker,
   ...settings,
+  ...storage,
   ...snapshots,
   ...levels,
   ...measure,

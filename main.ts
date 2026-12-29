@@ -8,7 +8,8 @@ import { LocalPlayerView, LOCAL_PLAYER_VIEW_TYPE } from './src/app/local-player-
 import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
-import { initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { initializeAtlasStorage, resolveAtlasStoragePath, waitForWorkspaceLayout } from './src/app/atlasStorageInit';
+import { storageSettingsSection } from './src/app/settings/storageSettingsSection';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -27,7 +28,6 @@ import { registerHostedDialogRelease } from './src/app/statblocks/editor/hostedD
 import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoints';
 import { registerStatblockFileMenu } from './src/app/statblocks/editor/create/statblockCommands';
 import { registerStatblockInitiativeMenu } from './src/app/initiative/statblockCombatant';
-import { clearVaultImageThumbnails } from './src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails';
 import { disposeImageProcessing } from './src/app/imageProcessing/imageProcessing';
 import { disposeRingPanel } from './src/app/ringPanel/vellum/disposeVellum';
 import { disposeSpectralEngine } from './src/app/pixi/spectralEngine/spectralEngineService';
@@ -39,14 +39,11 @@ import { releaseOverlayBodyClass } from './src/app/packages/components/asset-man
 import { ImageDisplayService } from './src/app/services/ImageDisplayService';
 import { PlayerLootDisplay } from './src/app/services/PlayerLootDisplay';
 import { LootHistoryStore } from './src/app/loot/LootHistoryStore';
-import { CollectionItemPool } from './src/app/loot/CollectionItemPool';
 import { PlayerWindowService } from './src/app/services/PlayerWindowService';
 import { presentedSceneOf, type PresentedSceneSource } from './src/app/services/presentedScene';
 import { AssetService } from './src/app/services/AssetService';
 import { SettingsService } from './src/app/services/SettingsService';
 import { addStarterTokens } from './src/app/services/starterTokens';
-import { migratePlayerResourceVisibility } from './src/app/resources/playerVisibilityMigration';
-import { storeLegacyCollectionResources } from './src/app/services/collectionScenes';
 import type { WidgetSyncService } from './src/app/services/WidgetSyncService';
 import { AtlasSettingTab } from './src/app/settings/AtlasSettingTab';
 import { changelogSettingsSection } from './src/app/settings/changelogSettingsSection';
@@ -70,6 +67,7 @@ import { registerOverlayScrollbars } from './src/app/plugin/overlayScrollbars';
 import { registerPageListenerRelease } from './src/app/plugin/pageListenerRelease';
 import { releasePortalHosts } from './src/app/host/portalHost';
 import { supportSettingsSection } from './src/app/settings/supportSettingsSection';
+import type { AtlasSettingSection } from './src/app/settings/settingSections';
 import { registerAtlasLeafSync } from './src/app/plugin/atlasLeaves';
 import { EXTENSION_ATLASMAP } from './src/app/utils/sceneFiles';
 import { registerColorSwatchIcons } from './src/app/plugin/colorSwatchIcons';
@@ -77,7 +75,6 @@ import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSu
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
 import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
-import { storeNewVaultDefaults } from './src/app/plugin/newVaultDefaults';
 import { registerArmarium } from './src/app/plugin/armarium';
 import { registerCharacterInventories } from './src/app/plugin/characterInventories';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
@@ -114,12 +111,14 @@ import { DiceSetFiles } from './src/app/services/diceSets/DiceSetFiles';
 import { registerChromeVisibility } from './src/app/plugin/chromeVisibility';
 import { registerObsidianSyncNotice } from './src/app/plugin/obsidianSyncNotice';
 import { registerVaultSync } from './src/app/plugin/vaultSync';
-import { registerUpdates, type Updates } from './src/app/updates/registerUpdates';
+import { ChangelogService } from './src/app/changelog/ChangelogService';
+import { registerUpdateWatch } from './src/app/updates/registerUpdateWatch';
 import { warnOfPartUpdate } from './src/app/updates/updateNotice';
 import { AtlasErrorLog } from './src/app/support/errorLog';
 import { IssueReporter } from './src/app/support/IssueReporter';
 import { TabletDiagnosticsModal } from './src/app/support/tablet/TabletDiagnosticsModal';
 import { runInBackground } from './src/app/utils/backgroundTask';
+import { carryOverTokenBars } from './src/app/plugin/legacyTokenBarMigration';
 import { TesseraDecoderClient } from './src/app/pixi/mosaicCanvas/TesseraDecoderClient';
 import { ScenePrebuildClient } from './src/app/pixi/lighting/prebuild/ScenePrebuildClient';
 import { MapProcessing } from './src/app/pixi/mosaicCanvas/mapProcessing';
@@ -147,13 +146,15 @@ declare const __ATLAS_RELEASE_BUILD__: boolean;
 export default class AtlasVTTPlugin extends Plugin {
   /** Read by each view's ServiceManager so all views share one settings instance. */
   public settingsService!: SettingsService;
+  /** Resolves once the configured storage path has been selected after workspace restoration. */
+  public storagePathReady: Promise<unknown> = Promise.resolve();
   /** Created lazily by the first view's ServiceManager and shared by all views. */
   public widgetSyncService: WidgetSyncService | undefined;
 
   /** Opened by each view for its scene browser. */
   public globalAssetManager!: GlobalAssetManagerService;
   private imageDisplayService!: ImageDisplayService;
-  private updates: Updates | undefined;
+  private changelogService: ChangelogService | undefined;
   private looks: LookService | undefined;
   /** What other plugins may call (`src/app/api`), while Atlas runs. */
   public api: AtlasApi | undefined;
@@ -191,6 +192,10 @@ export default class AtlasVTTPlugin extends Plugin {
     registerPageListenerRelease(this);
     // How large Atlas' controls are follows the pointer, in every window; sound starts with the first tap or key.
     registerPointerAttribute(this);
+    // Register the settings tab before storage startup can pause, so recovery remains available.
+    const atlasStorageSection = storageSettingsSection(this.app);
+    const atlasSettingsSections: AtlasSettingSection[] = [atlasStorageSection];
+    this.addSettingTab(new AtlasSettingTab(this.app, this, () => atlasSettingsSections));
     registerTouchContextMenus(this);
     registerLastInput(this);
     registerAudioUnlock(this);
@@ -206,9 +211,13 @@ export default class AtlasVTTPlugin extends Plugin {
     // What only a device can tell about itself, for a tester to send; on the desktop too, for the bench.
     this.addCommand({ id: 'tablet-diagnostics', name: t('tabletDiag.command'), callback: () => new TabletDiagnosticsModal(this.app, this.manifest).open() });
 
-    // Capture this before migrations/services can create Atlas's storage folder.
-    const existingInstallation = this.app.vault.adapter.exists('atlas-vtt');
+    // Obsidian restores the vault and workspace asynchronously; don't inspect storage until it is ready.
+    const existingInstallation = waitForWorkspaceLayout(this.app).then(() =>
+      this.unloaded ? false : resolveAtlasStoragePath(this.app),
+    );
+    this.storagePathReady = existingInstallation;
     const storageReady = existingInstallation.then(async () => {
+      if (this.unloaded) return;
       await initializeAtlasStorage(this.app);
       await runStartupMigration(this.app);
     });
@@ -250,7 +259,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     // Before the views: a restored map may start Atlas's first check of the vault,
     // whose folder renames reach map files only through these vault events.
-    registerVaultSync(this);
+    registerVaultSync(this, existingInstallation);
     registerObsidianSyncNotice(this);
     registerDiceStageRelease(this);
     applyDiceBudgets();
@@ -281,82 +290,76 @@ export default class AtlasVTTPlugin extends Plugin {
     // The template gallery and the layout import report go with their window, and with Atlas.
     registerHostedDialogRelease(this);
 
-    await storageReady;
-    await this.settingsService.initialize();
-    await storeNewVaultDefaults(this.settingsService, await existingInstallation);
-    if (this.unloaded) return;
-    registerPieceLookSync(this, this.settingsService);
-    const looks = LookService.forApp(this.app, this.settingsService);
-    this.looks = looks;
-    looks.reconcileAtStart();
-    registerLookSync(this, looks);
-    this.globalAssetManager = new GlobalAssetManagerService(this.app);
-    registerAtlasApi(this, { openAssetManager: (tab, show) => this.globalAssetManager.open(tab, show), openStartPage: () => openDashboard(this), rollOffMap: noteRolls });
-    this.registerStatblockPanels();
-    const installed = await existingInstallation;
-    if (this.unloaded) return;
-    const updates = registerUpdates(this, this.settingsService, { existingInstallation: installed, releaseBuild: __ATLAS_RELEASE_BUILD__ });
-    this.updates = updates;
-    this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => updates.service.open() });
+    // Don't keep onload pending: Obsidian finishes loading plugins before it signals layout readiness.
+    void storageReady.then(async () => {
+      if (this.unloaded) return;
+      await this.settingsService.initialize();
+      if (this.unloaded) return;
+      registerPieceLookSync(this, this.settingsService);
+      const looks = LookService.forApp(this.app, this.settingsService);
+      this.looks = looks;
+      looks.reconcileAtStart();
+      registerLookSync(this, looks);
+      this.globalAssetManager = new GlobalAssetManagerService(this.app);
+      registerAtlasApi(this, { openAssetManager: (tab, show) => this.globalAssetManager.open(tab, show), openStartPage: () => openDashboard(this), rollOffMap: noteRolls });
+      this.registerStatblockPanels();
+      const installed = await existingInstallation;
+      if (this.unloaded) return;
+      const changelogService = new ChangelogService(this.app, this.settingsService, {
+        installedVersion: this.manifest.version,
+        existingInstallation: installed,
+        releaseBuild: __ATLAS_RELEASE_BUILD__,
+      });
+      this.changelogService = changelogService;
+      this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => changelogService.open() });
+      const updateWatch = registerUpdateWatch(this, this.settingsService);
 
-    this.imageDisplayService = new ImageDisplayService(this.app);
+      this.imageDisplayService = new ImageDisplayService(this.app);
 
-    const account = registerAtlasAccount(this);
-    const onlinePlay = registerOnlinePlay(this, account);
-    this.onlinePlay = onlinePlay;
-    this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
-      navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
-      diceSettingsSection(this.settingsService),
-      soundSettingsSection(this.settingsService, soundDirector),
-      ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
-      mapsSettingsSection(this.settingsService),
-      mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
-      optionalTabsSettingsSection(this.settingsService),
-      hotkeySettingsSection(this.settingsService),
-      onboardingSettingsSection(this.settingsService),
-      changelogSettingsSection(this.settingsService, updates, this.manifest.version),
-      accountSettingsSection(account),
-      ...onlinePlay.settingsSections(),
-      ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
-      supportSettingsSection(issueReporter),
-    ]));
-    this.registerEditorSuggest(new HeaderAutocompleteSuggest(this.app));
-    registerAtlasLinks(this);
-    registerAtlasLeafSync(this);
-    registerReturnToAtlasOnClose(this);
-    registerPlayerWindowReloadCleanup(this);
-    registerCommands(this, {
-      imageDisplay: this.imageDisplayService,
-      assetManager: this.globalAssetManager,
-    });
-    registerStatblockFileMenu(this);
-    registerStatblockInitiativeMenu(this);
+      const account = registerAtlasAccount(this);
+      const onlinePlay = registerOnlinePlay(this, account);
+      this.onlinePlay = onlinePlay;
+      // Add the map cache row to the existing Storage group, rather than creating another heading.
+      atlasStorageSection.rows.push(...mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)).rows);
+      atlasSettingsSections.push(
+        navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
+        diceSettingsSection(this.settingsService),
+        soundSettingsSection(this.settingsService, soundDirector),
+        ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
+        mapsSettingsSection(this.settingsService),
+        optionalTabsSettingsSection(this.settingsService),
+        hotkeySettingsSection(this.settingsService),
+        onboardingSettingsSection(this.settingsService),
+        changelogSettingsSection(this.settingsService, changelogService, this.manifest.version, updateWatch),
+        accountSettingsSection(account),
+        ...onlinePlay.settingsSections(),
+        ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
+        supportSettingsSection(issueReporter),
+      );
+      this.registerEditorSuggest(new HeaderAutocompleteSuggest(this.app));
+      registerAtlasLinks(this);
+      registerAtlasLeafSync(this);
+      registerReturnToAtlasOnClose(this);
+      registerPlayerWindowReloadCleanup(this);
+      registerCommands(this, {
+        imageDisplay: this.imageDisplayService,
+        assetManager: this.globalAssetManager,
+      });
+      registerStatblockFileMenu(this);
+      registerStatblockInitiativeMenu(this);
 
-    this.app.workspace.onLayoutReady(() => {
       if (this.unloaded) return;
       registerColorSwatchIcons();
       this.imageDisplayService.registerContextMenu();
       registerChromeVisibility(this);
       warnOfPartUpdate(this.manifest.version);
-      runInBackground(existingInstallation.then((existing) => { if (!this.unloaded) startFirstRun(this, this.settingsService, existing, () => this.updates?.service.start()); }), 'Welcoming the GM');
+      runInBackground(existingInstallation.then((existing) => { if (!this.unloaded) startFirstRun(this, this.settingsService, existing, () => this.changelogService?.showUpdates()); }), 'Welcoming the GM');
       runInBackground(addStarterTokens(this.app, AssetService.getInstance(this.app), this.settingsService), 'Adding the starter tokens');
-      runInBackground(this.carryOverTokenBars(), 'Carrying over the token bar settings');
+      runInBackground(carryOverTokenBars(this.app, this.settingsService), 'Carrying over the token bar settings');
       runInBackground(migrateLegacySnapshots(this.app, AssetService.getInstance(this.app)), 'Moving scene snapshots into their collections');
-    });
+    }).catch((error: unknown) => console.error('[Atlas] Startup failed:', error));
   }
 
-  /**
-   * Once per collection and vault: the HP and secondary bars of collections saved before
-   * resources existed become their resources, and what the old player-window switches
-   * showed becomes "visible to players" on them.
-   */
-  private async carryOverTokenBars(): Promise<void> {
-    await this.settingsService.initialize();
-    const assets = AssetService.getInstance(this.app);
-    await assets.initialize();
-    await storeLegacyCollectionResources(this.app);
-    await migratePlayerResourceVisibility(this.settingsService, assets);
-  }
 
   /** Every cleanup runs on unload, even after another one failed (see `guardedCleanup`). */
   override register(cleanup: () => unknown): void {
@@ -376,6 +379,7 @@ export default class AtlasVTTPlugin extends Plugin {
   onunload(): void {
     this.unloaded = true;
     if (this.unsupported) return;
+    this.changelogService?.destroy();
     void this.settingsService?.saveSettingsNow();
     // Disabling Atlas gives the GM their theme back; a reload or an update keeps the look.
     this.looks?.restoreOnDisable(this.manifest.id);
@@ -397,7 +401,6 @@ export default class AtlasVTTPlugin extends Plugin {
     this.imageDisplayService?.destroy();
     PlayerLootDisplay.get().dispose();
     LootHistoryStore.release(this.app);
-    CollectionItemPool.release(this.app);
     PlayerWindowService.getInstance()?.destroy(false);
     this.globalAssetManager?.close();
     // The asset manager only starts to close here; its overlay's class must not outlive the plugin.
@@ -410,7 +413,6 @@ export default class AtlasVTTPlugin extends Plugin {
     ScenePrebuildClient.release(this.app);
     DungeonWorkerClient.release(this.app);
     MosaicCanvasService.release(this.app);
-    clearVaultImageThumbnails();
     disposeImageProcessing();
     disposeRingPanel();
     disposeSpectralEngine();

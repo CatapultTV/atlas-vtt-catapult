@@ -26,6 +26,7 @@ import { sceneInitiativeFromFile, sceneInitiativeToFile } from '../initiative/in
 import { pausedTimers } from '../utils/timerWidget';
 import { preserveDamagedSceneFile, SceneFileError } from './sceneFileProblems';
 import { SceneFileWriter } from './sceneFileWriter';
+import { remapMapStoragePaths } from './sceneStoragePaths';
 import { asKeptWalls, keepSceneWalls } from './keptSceneWalls';
 import type { LevelLink, LevelSurface, SceneLevel } from '../types/sceneLevelTypes';
 import type { SceneSound } from '../sound/soundTypes';
@@ -165,6 +166,7 @@ export function isPersistedMapEnvelope(value: unknown): value is PersistedMapEnv
 /** A scene file's content that can be loaded: its saved state, written by this Atlas or an older one. */
 export type LoadableMapEnvelope = PersistedMapEnvelope & { state: NonNullable<PersistedMapEnvelope['state']> };
 
+
 /**
  * Reads the content of a scene file, or throws a `SceneFileError`. A file that exists
  * must never load as an empty map: saving that map would replace everything it holds.
@@ -261,6 +263,7 @@ export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded
       // Every kind the store holds as a record: walls and lights came with v4, and files written
       // for a new scene or by an import leave out the kinds they hold nothing of
       const state = parsed.state;
+      if (state) remapMapStoragePaths(state);
       if (state?.objects) fillObjectKinds(state.objects);
       // Rooms as 0.14.0 saved them are walls now
       if (state?.objects) roomsIntoWalls(state.objects);
