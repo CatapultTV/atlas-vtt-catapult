@@ -177,7 +177,7 @@ export async function replaceStoredArt(
 ): Promise<void> {
   const imagePath = await overwriteStoredImage(app, art.storedPath, art.bytes, art.keptName)
     ?? await writeAssetFile(app, art.name, art.bytes, storedArtExtension(art.bytes, art.keptName));
-  const thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, art.thumbnail);
+  const thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, asThumbnailBlob(art.thumbnail));
   const previous = await record({ imagePath, ...(thumbnailPath && { thumbnailPath }) });
   if (previous && previous !== thumbnailPath) await thumbnails.tryDiscard(previous);
 }
