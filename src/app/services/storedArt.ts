@@ -63,7 +63,7 @@ export class ArtBatch<R> {
     if (art.thumbnail && this.thumbnails) {
       const [imageResult, thumbResult] = await Promise.allSettled([
         writeNamedAssetFile(this.app, fileName, art.bytes),
-        this.thumbnails.tryThumbnailForImage(plannedPath, art.thumbnail),
+        this.thumbnails.tryThumbnailForImage(plannedPath, asThumbnailBlob(art.thumbnail)),
       ]);
       const thumbnailPath = thumbResult.status === 'fulfilled' ? thumbResult.value : undefined;
       if (imageResult.status === 'rejected') {
@@ -82,7 +82,7 @@ export class ArtBatch<R> {
     const imagePath = await writeNamedAssetFile(this.app, fileName, art.bytes);
     this.unsaved.push(imagePath);
     if (art.thumbnail === undefined || !this.thumbnails) return { imagePath };
-    const thumbnailPath = await this.thumbnails.tryThumbnailForImage(imagePath, art.thumbnail);
+    const thumbnailPath = await this.thumbnails.tryThumbnailForImage(imagePath, asThumbnailBlob(art.thumbnail));
     if (!thumbnailPath) return { imagePath };
     this.unsaved.push(thumbnailPath);
     return { imagePath, thumbnailPath };
@@ -184,6 +184,11 @@ export async function replaceStoredArt(
 
 /** The largest stored art whose old bytes are kept to be put back: above it (a video map) they would double what the edit holds in memory. */
 const RESTORED_BYTES = 64 * 1024 * 1024;
+
+/** The thumbnail renderer accepts image blobs; imported thumbnail bytes need wrapping first. */
+function asThumbnailBlob(thumbnail: Blob | ArrayBuffer | null): Blob | null {
+  return thumbnail instanceof Blob ? thumbnail : thumbnail ? new Blob([thumbnail]) : null;
+}
 
 /**
  * Writes an edited token's or map's new image over its stored one and returns the path, or
