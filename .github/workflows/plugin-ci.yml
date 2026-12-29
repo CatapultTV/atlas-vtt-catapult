@@ -12,6 +12,7 @@ on:
       - main
       - beta
       - 'release/**'
+      - 'feature/movable-atlas-folder-beta-refresh'
 
 permissions:
   contents: read
