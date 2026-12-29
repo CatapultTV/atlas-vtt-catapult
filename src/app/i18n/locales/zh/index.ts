@@ -36,6 +36,7 @@ import { notice } from './notice';
 import { palette } from './palette';
 import { picker } from './picker';
 import { settings } from './settings';
+import { storage } from './storage';
 import { snapshots } from './snapshots';
 import { statblock } from './statblock';
 import { switcher } from './switcher';
@@ -174,6 +175,7 @@ export const zh: Translation = mergeTranslations(
   palette,
   picker,
   settings,
+  storage,
   snapshots,
   statblock,
   switcher,

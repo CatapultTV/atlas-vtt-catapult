@@ -1,5 +1,5 @@
 import type { Asset, AssetMetadata, AssetUpdates, GroupAsset, GroupTokenRef } from '../AssetService';
-import { collectionFolderPath } from '../assetPaths';
+import { collectionFolderPath, remapAtlasStoragePath } from '../assetPaths';
 import { lookPictures } from '../../tokenLooks/lookPictures';
 
 type JsonBackedType = Exclude<Asset['type'], 'token' | 'note'>;
@@ -25,7 +25,7 @@ export function defaultJsonPath(type: JsonBackedType, collectionId: string, id: 
  */
 export function assetJsonPath(asset: Asset): string | null {
   if (asset.type === 'token' || asset.type === 'note') return null;
-  return asset.filePath || defaultJsonPath(asset.type, asset.collection, asset.id);
+  return remapAtlasStoragePath(asset.filePath || defaultJsonPath(asset.type, asset.collection, asset.id));
 }
 
 /** The folder below a collection that holds the record files of tokens and notes, which have no JSON of their own. */
@@ -47,8 +47,8 @@ export function recordFilePath(asset: Asset): string {
 
 /** The vault file that backs an asset: the token image, the note, or the asset's JSON file. */
 export function assetFilePath(asset: Asset): string {
-  if (asset.type === 'token') return asset.imagePath;
-  if (asset.type === 'note') return asset.notePath;
+  if (asset.type === 'token') return remapAtlasStoragePath(asset.imagePath);
+  if (asset.type === 'note') return remapAtlasStoragePath(asset.notePath);
   return assetJsonPath(asset) ?? '';
 }
 
@@ -59,16 +59,17 @@ export function assetFilePath(asset: Asset): string {
  */
 export function primaryPath(asset: Asset): string | null {
   switch (asset.type) {
-    case 'token': return asset.imagePath || null;
-    case 'map': return asset.mapFilePath || null;
-    case 'scene': return asset.data?.mapPath || null;
-    case 'note': return asset.notePath || null;
+    case 'token': return asset.imagePath ? remapAtlasStoragePath(asset.imagePath) : null;
+    case 'map': return asset.mapFilePath ? remapAtlasStoragePath(asset.mapFilePath) : null;
+    case 'scene': return asset.data?.mapPath ? remapAtlasStoragePath(asset.data.mapPath) : null;
+    case 'note': return asset.notePath ? remapAtlasStoragePath(asset.notePath) : null;
     default: return assetJsonPath(asset);
   }
 }
 
 /** The update that points an asset at its primary file's new place. */
 export function primaryPathUpdate(asset: Asset, path: string): AssetUpdates {
+  path = remapAtlasStoragePath(path);
   switch (asset.type) {
     case 'token': return { imagePath: path };
     case 'map': return { mapFilePath: path };

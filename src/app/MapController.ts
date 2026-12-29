@@ -20,6 +20,7 @@ import { rendersHeld, requestRender } from './pixi/RenderScheduler';
 import { prefersReducedMotion } from './utils/motion';
 import type { ViewAtlasStore } from './storeFactory';
 import { levelBackground } from './levels/levelEdits';
+import { isAtlasStorageMoveInProgress } from './services/assetPaths';
 import { viewedLevelId, type LevelView } from './levels/sceneLevels';
 
 export interface DisplayedMap {
@@ -186,7 +187,7 @@ function followBackground(app: App, store: ViewAtlasStore, mapImage: MosaicCanva
   return store.subscribe((state) => levelBackground(state, viewedLevelId(state)), (background) => {
     const state = store.getState();
     // A load sets the background itself and shows the image of its file.
-    if (!state.mapLoaded || state.isMapLoading) return;
+    if (!state.mapLoaded || state.isMapLoading || isAtlasStorageMoveInProgress()) return;
     if (shownBackground.get(mapImage) === background) return;
     // The image comes in drawn as its level is aligned, and follows an alignment changed while it loaded
     void showBackground(mapImage, background, () => mapImage.load(mapImageSourceFor(app, background, state.grid?.size), viewedImagePlacement(state))).then(() => {

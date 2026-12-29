@@ -2,6 +2,7 @@ import { inventory } from './inventory';
 import { noteTabs } from './noteTabs';
 import { playerNotes } from './playerNotes';
 import { mergeTranslations } from '../../mergeTranslations';
+import { storage } from './storage';
 import type { Translation } from '../../types';
 import { account } from './account';
 import { align } from './align';
@@ -137,6 +138,7 @@ import { wall } from './wall';
 import { widgets } from './widgets';
 
 export const de: Translation = mergeTranslations(
+  storage,
   {
     'index.unreadable': 'Atlas VTT konnte seinen Asset-Index ({path}) nicht lesen und hat ihn unverändert gelassen. Starte Obsidian neu, um es erneut zu versuchen.',
     'index.rebuilding': 'Atlas VTT konnte seinen Asset-Index nicht lesen und baut ihn aus den Dateien deiner Sammlungen neu auf. Die unlesbare Datei wurde als {path} aufbewahrt.',

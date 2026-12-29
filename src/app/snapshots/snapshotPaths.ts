@@ -1,4 +1,4 @@
-import { COLLECTIONS_DIR, collectionFolderPath } from '../services/assetPaths';
+import { COLLECTIONS_DIR, collectionFolderPath, remapAtlasStoragePath } from '../services/assetPaths';
 
 /**
  * The folder at a collection's root that holds its scenes' snapshots. Like
@@ -27,12 +27,16 @@ export const snapshotFilePath = (folder: string, id: string): string => `${folde
 
 export const snapshotThumbnailPath = (folder: string, id: string): string => `${folder}/${id}.jpg`;
 
-const SNAPSHOT_FILE = new RegExp(`^${COLLECTIONS_DIR}/([^/]+)/${SNAPSHOTS_FOLDER}/([^/]+)/[^/]+$`);
-
 /** The collection and scene a file in a scene's snapshot folder belongs to, or null for any other path. */
 export function snapshotOwnerOf(path: string): { collectionId: string; sceneId: string } | null {
-  const match = SNAPSHOT_FILE.exec(path);
-  return match ? { collectionId: match[1]!, sceneId: match[2]! } : null;
+  const currentPath = remapAtlasStoragePath(path);
+  const prefix = `${COLLECTIONS_DIR}/`;
+  if (!currentPath.startsWith(prefix)) return null;
+  const parts = currentPath.slice(prefix.length).split('/');
+  const collectionId = parts[0];
+  const sceneId = parts[2];
+  if (parts.length !== 4 || parts[1] !== SNAPSHOTS_FOLDER || !collectionId || !sceneId || !parts[3]) return null;
+  return { collectionId, sceneId };
 }
 
 /** Whether `path` is a snapshot's JSON file in a scene's snapshot folder. */
@@ -47,6 +51,7 @@ export const LEGACY_SNAPSHOTS_DIR = '.snapshots';
  * from bundles those versions wrote.
  */
 export function legacySnapshotFolderFor(mapPath: string): string {
+  mapPath = remapAtlasStoragePath(mapPath);
   const folder = parentFolderOf(mapPath);
   const name = mapPath.slice(mapPath.lastIndexOf('/') + 1).replace(/\.atlasmap$/, '');
   return `${folder ? `${folder}/` : ''}${LEGACY_SNAPSHOTS_DIR}/${name}`;

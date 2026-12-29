@@ -32,6 +32,14 @@ const THUMBNAIL_DETAIL_WAIT_MS = 500;
  * ServiceManager serves as a central registry for all Atlas services
  * It provides a single point of access to all services and manages their lifecycle
  */
+/** Keep restored views from starting asset storage checks before the plugin resolves its configured path. */
+export function initializeAssetsAfterStoragePathReady(
+  assets: Pick<AssetService, 'initialize'>,
+  storagePathReady: Promise<unknown>,
+): Promise<void> {
+  return storagePathReady.then(() => assets.initialize());
+}
+
 export class ServiceManager {
   private eventBus: EventEmitter;
   private rendererService: RendererService;
@@ -83,7 +91,12 @@ export class ServiceManager {
     this.assetService = AssetService.getInstance(app);
     this.mapThumbnailService = new MapThumbnailService(app);
 
-    void Promise.all([this.settingsService.initialize(), this.assetService.initialize()]);
+    // Restored Atlas views can be constructed before onLayoutReady. Do not let their
+    // eager asset initialisation inspect storage until the configured path is resolved.
+    void Promise.all([
+      this.settingsService.initialize(),
+      initializeAssetsAfterStoragePathReady(this.assetService, this.plugin?.storagePathReady ?? Promise.resolve()),
+    ]);
     
     this.stopRefitNotice = watchLevelsToRefit(store);
     this.stopHistoryFollow = followHistoryAcrossLevels(store);

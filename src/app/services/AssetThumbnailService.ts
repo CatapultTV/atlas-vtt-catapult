@@ -1,5 +1,7 @@
 import { TFile, type App } from 'obsidian';
 import { AssetService, type MapAsset, type TokenAsset } from './AssetService';
+import { remapAtlasStoragePath, THUMBNAIL_DIR } from './assetPaths';
+export { THUMBNAIL_DIR } from './assetPaths';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { DERIVED_FORMATS, type DerivedFormat } from '../imageProcessing/imageEncoder';
 import { renderThumbnail, type ThumbnailSpec } from '../imageProcessing/imageProcessing';
@@ -9,7 +11,6 @@ import { thumbnailFiles } from './thumbnailFiles';
 import { isVideoMapPath, videoMimeType } from '../pixi/mosaicCanvas/video/videoMapFiles';
 import { videoPosterBlob } from '../pixi/mosaicCanvas/video/videoPoster';
 
-export const THUMBNAIL_DIR = 'atlas-vtt/assets/thumbnails';
 /** Longer side of a thumbnail; asset cards are about half this size on a 2x display. */
 export const THUMBNAIL_SIZE = 256;
 export const THUMBNAIL_SPEC: ThumbnailSpec = { size: THUMBNAIL_SIZE, quality: 0.8 };
@@ -37,7 +38,7 @@ export interface ThumbnailState {
 export type ThumbnailAsset = TokenAsset | MapAsset;
 
 function sourceImagePath(asset: ThumbnailAsset): string {
-  return asset.type === 'token' ? asset.imagePath : asset.mapFilePath;
+  return remapAtlasStoragePath(asset.type === 'token' ? asset.imagePath : asset.mapFilePath);
 }
 
 /** Short stable digest so thumbnails of same-named images in different folders do not collide. */
@@ -90,9 +91,10 @@ export class AssetThumbnailService {
 
   /** Vault path of the thumbnail that belongs to `imagePath` in the format of `extension`, whether or not it exists yet. */
   thumbnailPathFor(imagePath: string, extension: DerivedFormat = 'webp'): string {
-    const fileName = imagePath.slice(imagePath.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+    const currentImagePath = remapAtlasStoragePath(imagePath);
+    const fileName = currentImagePath.slice(currentImagePath.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
     const safeName = fileName.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'token';
-    return `${THUMBNAIL_DIR}/${safeName}-${pathDigest(imagePath)}.${extension}`;
+    return `${THUMBNAIL_DIR}/${safeName}-${pathDigest(currentImagePath)}.${extension}`;
   }
 
   hasThumbnail(asset: ThumbnailAsset): boolean {
@@ -102,15 +104,16 @@ export class AssetThumbnailService {
   /** The thumbnail file of `asset` the vault holds: the recorded one, else the same thumbnail in the other format. */
   private storedThumbnail(asset: ThumbnailAsset): string | undefined {
     if (asset.thumbnailPath === undefined) return undefined;
-    return thumbnailFiles(asset.thumbnailPath).find((path) => this.isFile(path));
+    return thumbnailFiles(remapAtlasStoragePath(asset.thumbnailPath)).find((path) => this.isFile(path));
   }
 
   private isFile(path: string): boolean {
-    return this.app.vault.getAbstractFileByPath(path) instanceof TFile;
+    return this.app.vault.getAbstractFileByPath(remapAtlasStoragePath(path)) instanceof TFile;
   }
 
   /** Renders and writes the thumbnail of the image at `imagePath` (of an animated map: of its poster), returning the thumbnail's path. */
   async createForImage(imagePath: string): Promise<string> {
+    imagePath = remapAtlasStoragePath(imagePath);
     const image = this.app.vault.getAbstractFileByPath(imagePath);
     if (!(image instanceof TFile)) throw new Error(`Image not found: ${imagePath}`);
     const bytes = await this.app.vault.readBinary(image);
@@ -120,9 +123,9 @@ export class AssetThumbnailService {
 
   /** Writes the thumbnail of the image at `imagePath` under the extension of its format, returning the thumbnail's path. */
   private async storeForImage(imagePath: string, thumbnail: ArrayBuffer): Promise<string> {
-    const thumbnailPath = this.thumbnailPathFor(imagePath, derivedImageExtension(thumbnail));
-    await this.writeThumbnail(thumbnailPath, thumbnail);
-    return thumbnailPath;
+    const extension = derivedImageExtension(thumbnail);
+    await this.writeThumbnail(this.thumbnailPathFor(imagePath, extension), thumbnail);
+    return this.thumbnailPathFor(imagePath, extension);
   }
 
   /**
@@ -142,7 +145,7 @@ export class AssetThumbnailService {
 
   /** Moves a thumbnail its asset no longer uses to the trash; a failure is logged and leaves the file. */
   async tryDiscard(thumbnailPath: string): Promise<void> {
-    const file = this.app.vault.getAbstractFileByPath(thumbnailPath);
+    const file = this.app.vault.getAbstractFileByPath(remapAtlasStoragePath(thumbnailPath));
     if (!(file instanceof TFile)) return;
     try {
       await this.app.fileManager.trashFile(file);
@@ -270,12 +273,14 @@ export class AssetThumbnailService {
   }
 
   private async writeThumbnail(path: string, content: ArrayBuffer): Promise<void> {
+    path = remapAtlasStoragePath(path);
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) {
       await this.app.vault.modifyBinary(existing, content);
       return;
     }
-    await ensureFolder(this.app, THUMBNAIL_DIR);
-    await this.app.vault.createBinary(path, content);
+    const folder = await ensureFolder(this.app, THUMBNAIL_DIR);
+    const fileName = path.slice(path.lastIndexOf('/') + 1);
+    await this.app.vault.createBinary(`${folder.path}/${fileName}`, content);
   }
 }

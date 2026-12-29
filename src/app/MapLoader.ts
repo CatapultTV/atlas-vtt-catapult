@@ -1,6 +1,8 @@
 import { App, TFile, normalizePath } from 'obsidian';
 import type { MapFile } from './services/MapPersistence';
 import { migrateMapFile, parseSceneFile } from './services/MapPersistence';
+import { remapMapStoragePaths } from './services/sceneStoragePaths';
+import { remapAtlasStoragePath } from './services/assetPaths';
 import { SceneFileError } from './services/sceneFileProblems';
 import { AssetValidationService, type MissingAsset } from './services/AssetValidationService';
 import type { MosaicCanvasSource } from './pixi/mosaicCanvas/mosaicCanvasTypes';
@@ -30,9 +32,11 @@ export function mapImageSourceFor(app: App, background: string | null | undefine
     const side = (gridSize || 70) * EMPTY_MAP_CELLS;
     return { kind: 'none', width: side, height: side };
   }
-  const file = app.vault.getAbstractFileByPath(normalizePath(background));
+  // A live map store can briefly retain the old path while Obsidian finishes a folder move.
+  const resolvedBackground = remapAtlasStoragePath(background);
+  const file = app.vault.getAbstractFileByPath(normalizePath(resolvedBackground));
   if (file instanceof TFile) return isVideoMapPath(file.path) ? { kind: 'video', file } : { kind: 'file', file };
-  console.error(`[MapLoader] Background image not found: ${background}`);
+  console.error(`[MapLoader] Background image not found: ${resolvedBackground}`);
   return { kind: 'placeholder' };
 }
 
@@ -60,6 +64,7 @@ export class MapLoader {
     // The same check the store's storage makes, so a file never shows as a map that then loads empty.
     // Apply migration to convert app:// URLs to relative paths
     const mapData = migrateMapFile(parseSceneFile(raw).state);
+    remapMapStoragePaths(mapData);
 
     const validationResult = await assetValidationService.validateMapAssets(mapData);
     if (!validationResult.valid) {
