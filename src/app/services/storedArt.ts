@@ -187,7 +187,9 @@ const RESTORED_BYTES = 64 * 1024 * 1024;
 
 /** The thumbnail renderer accepts image blobs; imported thumbnail bytes need wrapping first. */
 function asThumbnailBlob(thumbnail: Blob | ArrayBuffer | null): Blob | null {
-  return thumbnail instanceof Blob ? thumbnail : thumbnail ? new Blob([thumbnail]) : null;
+  return thumbnail instanceof Blob || (typeof thumbnail === 'object' && thumbnail !== null && 'arrayBuffer' in thumbnail)
+    ? thumbnail as Blob
+    : thumbnail ? new Blob([thumbnail]) : null;
 }
 
 /**
