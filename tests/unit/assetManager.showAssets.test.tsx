@@ -69,7 +69,7 @@ afterEach(async () => {
 describe('assetManager.open with assets to show', { timeout: 20_000 }, () => {
   it('opens on the tab in the collection that holds them, with them selected, and ignores ids it does not know', async () => {
     const { api, book, ids } = await library();
-    api.assetManager.open('tokens', { ids: [ids.warden, 'no such token', ids.hag] });
+    await act(async () => { api.assetManager.open('tokens', { ids: [ids.warden, 'no such token', ids.hag] }); });
 
     // A whole manager switching collection: slow on a busy machine.
     const list = await screen.findByRole('list', { name: `Shown tokens of ${book}` }, { timeout: 8000 });
@@ -79,7 +79,7 @@ describe('assetManager.open with assets to show', { timeout: 20_000 }, () => {
 
   it('opens with the text in its search field', async () => {
     const { api, book } = await library();
-    api.assetManager.open('tokens', { search: 'Hag' });
+    await act(async () => { api.assetManager.open('tokens', { search: 'Hag' }); });
 
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Hag'), { timeout: 8000 });
     void book;
@@ -87,7 +87,7 @@ describe('assetManager.open with assets to show', { timeout: 20_000 }, () => {
 
   it('opens the tab as before when it knows none of the ids', async () => {
     const { api } = await library();
-    api.assetManager.open('tokens', { ids: ['no such token'] });
+    await act(async () => { api.assetManager.open('tokens', { ids: ['no such token'] }); });
 
     const list = await screen.findByRole('list', { name: /^Shown tokens of / }, { timeout: 8000 });
     expect(list.getAttribute('aria-label')).not.toContain('wardens-guide');
