@@ -69,6 +69,11 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
 export function waitForWorkspaceLayout(appInstance: App): Promise<void> {
   const state = stateFor(appInstance);
   if (state.workspaceLayoutReadyPromise) return state.workspaceLayoutReadyPromise;
+  if (typeof appInstance.workspace?.onLayoutReady !== 'function') {
+    state.workspaceLayoutReady = true;
+    state.workspaceLayoutReadyPromise = Promise.resolve();
+    return state.workspaceLayoutReadyPromise;
+  }
   state.workspaceLayoutReadyPromise = new Promise((resolve) => appInstance.workspace.onLayoutReady(() => {
     state.workspaceLayoutReady = true;
     resolve();
