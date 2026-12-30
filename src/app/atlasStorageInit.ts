@@ -14,6 +14,7 @@ interface StorageState {
   cleanupStorageWait: (() => void) | null;
   ensuringStorageRoot: Promise<string> | null;
   workspaceLayoutReady: boolean;
+  workspaceLayoutReadyPromise: Promise<void> | null;
 }
 
 const states = new WeakMap<App, StorageState>();
@@ -41,6 +42,7 @@ function stateFor(appInstance: App): StorageState {
       cleanupStorageWait: null,
       ensuringStorageRoot: null,
       workspaceLayoutReady: false,
+      workspaceLayoutReadyPromise: null,
     };
     states.set(appInstance, state);
   }
@@ -65,10 +67,13 @@ export function resolveAtlasStoragePath(appInstance: App): boolean {
 
 /** Wait until Obsidian has restored the workspace before inspecting vault storage. */
 export function waitForWorkspaceLayout(appInstance: App): Promise<void> {
-  return new Promise((resolve) => appInstance.workspace.onLayoutReady(() => {
-    stateFor(appInstance).workspaceLayoutReady = true;
+  const state = stateFor(appInstance);
+  if (state.workspaceLayoutReadyPromise) return state.workspaceLayoutReadyPromise;
+  state.workspaceLayoutReadyPromise = new Promise((resolve) => appInstance.workspace.onLayoutReady(() => {
+    state.workspaceLayoutReady = true;
     resolve();
   }));
+  return state.workspaceLayoutReadyPromise;
 }
 
 /** Store the app instance before storage services start. */
@@ -127,6 +132,9 @@ export function ensureAtlasStorageRoot(appInstance: App): Promise<string> {
 }
 
 async function ensureAtlasStorageRootOnce(appInstance: App, state: StorageState): Promise<string> {
+  // Views and their services can request storage before Obsidian has populated the vault cache.
+  // Share the same readiness gate used by plugin startup before treating a missing folder as real.
+  await waitForWorkspaceLayout(appInstance);
   const folder = appInstance.vault.getFolderByPath(ATLAS_VTT_DIR);
   if (folder) {
     state.missingStoragePrompted = false;
