@@ -29,6 +29,7 @@ import { followPresentedScene } from './services/PlayerWindowPresenter';
 import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
+import { isSceneTab, isViewCamera } from './atlasViewState';
 import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
 import { retargetFolderTabs } from './services/folderTabPaths';
 
@@ -39,22 +40,6 @@ interface AtlasViewState {
   tabs?: SceneTab[];
   activeTabId?: string | null;
   [key: string]: unknown;
-}
-
-/** Tabs of other files (older versions opened map images as scenes) are dropped on restore. */
-function isSceneTab(value: unknown): value is SceneTab {
-  return isRecord(value)
-    && typeof value.id === 'string'
-    && typeof value.filePath === 'string'
-    && isScenePath(value.filePath)
-    && typeof value.displayName === 'string';
-}
-
-function isViewCamera(value: unknown): value is ViewCamera {
-  return isRecord(value)
-    && typeof value.centerX === 'number'
-    && typeof value.centerY === 'number'
-    && typeof value.scale === 'number';
 }
 
 /**
