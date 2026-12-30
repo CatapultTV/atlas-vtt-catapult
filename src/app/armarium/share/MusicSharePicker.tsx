@@ -46,7 +46,7 @@ function useKeyboardFromFrame(field: React.RefObject<HTMLInputElement | null>, s
     if (!shown || !input || !doc || !win) return undefined;
     const take = (): void => {
       const active = doc.activeElement;
-      if (active === null || active === doc.body || active.instanceOf(HTMLIFrameElement)) input.focus({ preventScroll: true });
+      if (active === null || active === doc.body || active instanceof win.HTMLIFrameElement) input.focus({ preventScroll: true });
     };
     let timer = 0;
     // The window blurs as a frame takes focus; the frame holds it only once the event is over.
